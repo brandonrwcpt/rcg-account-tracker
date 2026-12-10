@@ -101,6 +101,11 @@ h2{margin:34px 0 10px;font-size:20px;font-weight:700;color:var(--navy)}
 
 mark{background:#E7ECF0;color:var(--navy);font-weight:700;padding:0 2px}
 .danger{color:var(--red)!important}
+.doclink{color:var(--navy);font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:3px}
+.doclink:hover{text-decoration-color:var(--navy)}
+button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidden}
+.tr:hover button.link.sm{visibility:visible}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
 
 /* footer bar, like the Overview cover */
 .foot{background:var(--navy);color:#fff;padding:18px 48px;display:flex;justify-content:space-between;font-size:13px;margin-top:auto}
@@ -275,9 +280,10 @@ function renderAccount(a){
    <h2>Documents Sent</h2>
    <div class="tbl">
     <div class="tr head" style="${c3}"><div>Date</div><div>Document</div><div></div></div>
-    ${dc.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div class="k" style="font-weight:600">${esc(x.t)}</div><button class="x" title="Delete" onclick="del('docs',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing sent yet.</div>`}
+    ${dc.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${x.u?`<a class="doclink" onclick="openLink(${x._i})">${esc(x.t)}</a>`:`<span class="k" style="font-weight:600">${esc(x.t)}</span>`} <button class="link sm" onclick="editLink(${x._i})">${x.u?"Change link":"Add link"}</button></div><button class="x" title="Delete" onclick="del('docs',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing sent yet.</div>`}
    </div>
-   <div class="add"><input type="date" id="dc-d" value="${today()}"><input type="text" id="dc-t" placeholder="File name or what was sent" onkeydown="if(event.key==='Enter')addRow('docs')"><button onclick="addRow('docs')">Add</button></div>
+   <div class="add"><input type="date" id="dc-d" value="${today()}"><input type="text" id="dc-t" placeholder="File name or what was sent" onkeydown="if(event.key==='Enter')addRow('docs')"><input type="text" id="dc-u" placeholder="Paste OneDrive link (optional)" style="flex:0 0 260px;min-width:0" onkeydown="if(event.key==='Enter')addRow('docs')"><button onclick="addRow('docs')">Add</button></div>
+   <div class="hint">To get a file's link: right-click the file in your OneDrive folder, choose <b>Copy link</b>, and paste it here.</div>
 
    <h2>Open Questions</h2>
    <div class="tbl">
@@ -313,13 +319,17 @@ function addRow(kind){
   const el=document.getElementById(p+"-t");const t=el.value.trim();if(!t){el.focus();return}
   const row={d:document.getElementById(p+"-d").value||today(),t};
   if(kind==="decisions")row.w=document.getElementById("de-w").value.trim();
+  if(kind==="docs"){const u=document.getElementById("dc-u").value.trim();if(u)row.u=u}
   (acc()[kind]=acc()[kind]||[]).push(row);touch();render();
   document.getElementById(p+"-t").focus();
 }
 function addQ(){const el=document.getElementById("qu-t");const t=el.value.trim();if(!t){el.focus();return}(acc().questions=acc().questions||[]).push({t,done:false});touch();render();document.getElementById("qu-t").focus()}
 function toggleQ(i){const x=acc().questions[i];x.done=!x.done;touch();render()}
 function del(kind,i){if(!confirm("Delete this entry?"))return;acc()[kind].splice(i,1);touch();render()}
-function openFiles(){const l=acc().filesLink;if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navigator.clipboard&&navigator.clipboard.writeText(l);alert("Folder path copied. Paste it into File Explorer's address bar.")}}
+function goLink(l){if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navigator.clipboard&&navigator.clipboard.writeText(l);alert("That's a file path, not a web link. It's copied. Paste it into File Explorer's address bar.")}}
+function openLink(i){goLink(acc().docs[i].u)}
+function editLink(i){const d=acc().docs[i];const u=prompt("Paste the OneDrive link for "+d.t+" (leave blank to remove)",d.u||"");if(u===null)return;if(u.trim())d.u=u.trim();else delete d.u;touch();render()}
+function openFiles(){goLink(acc().filesLink)}
 function addAccount(){
   const name=prompt("Client name");if(!name||!name.trim())return;
   const title=prompt("What's the project? For example: Server replacement")||"";
