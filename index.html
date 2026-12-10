@@ -106,6 +106,28 @@ mark{background:#E7ECF0;color:var(--navy);font-weight:700;padding:0 2px}
 button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidden}
 .tr:hover button.link.sm{visibility:visible}
 .hint{font-size:13px;color:var(--muted);margin-top:6px}
+.nav .sep{width:1px;background:var(--rule);margin:2px 4px 8px}
+.count{display:inline-block;min-width:18px;padding:0 5px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;text-align:center;margin-left:4px}
+.daynav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daynav .arrow{padding:7px 12px}
+.type{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate)}
+.type.Meeting{color:var(--navy)}
+.entry{cursor:pointer}
+.entry .txt{color:var(--ink)}
+.entry.done .txt{color:var(--muted);text-decoration:line-through}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;color:var(--slate);border:1px solid var(--rule);padding:0 7px;margin-left:8px;cursor:pointer;white-space:nowrap}
+.tag:hover{border-color:var(--navy);color:var(--navy)}
+.nc{font-size:12.5px;color:var(--muted);margin-left:8px}
+.acts{display:flex;gap:2px;justify-content:flex-end;align-items:center;white-space:nowrap}
+.acts button.link{font-size:12.5px;color:var(--muted)}
+.acts button.link:hover{color:var(--navy)}
+.logged{font-size:12px;color:#2E8B57;font-weight:600}
+.bullets{grid-column:2 / -1;background:var(--soft);padding:10px 14px;margin-top:4px}
+.bullets ul{margin:0 0 8px;padding-left:18px}
+.bullets li{font-size:14.5px;line-height:1.55;color:var(--body);padding:2px 0;cursor:pointer}
+.bullets li:hover{text-decoration:line-through;color:var(--red)}
+.bullets input{width:100%}
+.carry{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 
 /* footer bar, like the Overview cover */
 .foot{background:var(--navy);color:#fff;padding:18px 48px;display:flex;justify-content:space-between;font-size:13px;margin-top:auto}
@@ -131,7 +153,7 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
 <script>
 const STATUSES=["Active","Waiting on client","Waiting on us","Quoted","On hold","Won","Lost"];
 const CACHE_KEY="rcg-account-tracker-cache";
-let fileHandle=null, pendingHandle=null, saveTimer=null, current=null;
+let fileHandle=null, pendingHandle=null, saveTimer=null, current=null, view="home", dailyDate=null, openNotes=new Set();
 const seed={version:1,accounts:[]};
 let data=loadCache()||structuredClone(seed);
 
@@ -203,11 +225,12 @@ function exportBackup(){
 }
 
 /* ---------- views ---------- */
-function go(id){current=id;document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function go(id){current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${current?"":"on"}" onclick="go(null)">All accounts</a>`+
-   [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
+  return `<div class="nav"><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><span class="sep"></span>`+
+   [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
 function render(){
@@ -221,7 +244,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(current&&acc()?renderAccount(acc()):renderHome());
+  html+= q?renderSearch(q):(view==="daily"?renderDaily():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -289,7 +312,8 @@ function renderAccount(a){
    <div class="tbl">
     ${(a.questions||[]).map((x,i)=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 24px"><label class="q ${x.done?"done":""}"><input type="checkbox" ${x.done?"checked":""} onchange="toggleQ(${i})"><span>${esc(x.t)}</span></label><button class="x" title="Delete" onclick="del('questions',${i})">&#x2715;</button></div>`).join("")||`<div class="empty">No open questions.</div>`}
    </div>
-   <div class="add"><input type="text" id="qu-t" placeholder="Something you need an answer on" onkeydown="if(event.key==='Enter')addQ()"><button onclick="addQ()">Add</button></div>`;
+   <div class="add"><input type="text" id="qu-t" placeholder="Something you need an answer on" onkeydown="if(event.key==='Enter')addQ()"><button onclick="addQ()">Add</button></div>
+   ${acctDaily(a)}`;
 }
 
 function renderSearch(q){
@@ -304,12 +328,98 @@ function renderSearch(q){
     (a.docs||[]).forEach(x=>check("Document",x.t,x.d));
     (a.questions||[]).forEach(x=>check("Question",x.t));
   }
+  for(const e of (data.daily||[])){
+    const txt=e.t+((e.notes||[]).length?" / "+e.notes.map(n=>n.t).join(" / "):"");
+    if(txt.toLowerCase().includes(ql))hits.push({daily:e,sec:"Daily "+e.type,text:txt,d:e.d});
+  }
   const cols="grid-template-columns:200px 120px minmax(0,1fr)";
   return `<div class="eyebrow">Search</div><h1>${hits.length} result${hits.length===1?"":"s"} for "${esc(q)}"</h1>
    <div class="tbl click" style="margin-top:22px">
     <div class="tr head" style="${cols}"><div>Account</div><div>Section</div><div>Entry</div></div>
-    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="go('${h.a.id}')"><div class="k">${esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
+    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
    </div>`;
+}
+
+/* ---------- daily notes ---------- */
+const TYPES=["Task","Note","Meeting"];
+function acctName(id){const a=data.accounts.find(x=>x.id===id);return a?a.name:""}
+function openTaskCount(){return (data.daily||[]).filter(e=>e.type==="Task"&&!e.done&&e.d<=today()).length}
+function shiftDay(d,n){const [y,m,dd]=d.split("-").map(Number);const x=new Date(y,m-1,dd+n);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
+function weekday(d){const [y,m,dd]=d.split("-").map(Number);return ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date(y,m-1,dd).getDay()]}
+function timeOf(ts){if(!ts)return"";const x=new Date(ts);let h=x.getHours(),m=String(x.getMinutes()).padStart(2,"0");const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+m+" "+ap}
+function dEntry(id){return (data.daily||[]).find(e=>e.id===id)}
+
+function renderDaily(){
+  const d=dailyDate, isToday=d===today(), isPast=d<today();
+  const list=(data.daily||[]).filter(e=>e.d===d).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const carry=(data.daily||[]).filter(e=>e.type==="Task"&&!e.done&&e.d<today());
+  const accts=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name));
+  const last=localStorage.getItem("rcg-last-type")||"Note";
+  const cols="grid-template-columns:76px 80px minmax(0,1fr) 190px";
+  return `<div class="eyebrow">Daily Notes</div>
+   <div class="titlerow"><h1>${isToday?"Today":weekday(d)}<span style="font-weight:400;color:var(--slate);font-size:22px;margin-left:12px">${longDate(d)}</span></h1>
+    <div class="daynav"><button class="arrow" title="Previous day" onclick="goDaily(shiftDay(dailyDate,-1))">&#8249;</button>${isToday?"":`<button onclick="goDaily(today())">Today</button>`}<button class="arrow" title="Next day" onclick="goDaily(shiftDay(dailyDate,1))">&#8250;</button><input type="date" value="${d}" onchange="if(this.value)goDaily(this.value)"></div></div>
+   <p class="lead">Quick notes, tasks and meeting notes as the day happens. Tag an account and send the important ones to its timeline.</p>
+   ${isToday&&carry.length?`<div class="note carry"><span><b>${carry.length} open task${carry.length===1?"":"s"} from earlier days.</b> Bring them forward so nothing slips.</span><button class="primary" onclick="carryAll()">Bring to today</button></div>`:""}
+   <div class="add" style="margin-top:22px">
+    <select id="dn-type">${TYPES.map(x=>`<option ${x===last?"selected":""}>${x}</option>`).join("")}</select>
+    <select id="dn-acct"><option value="">No account</option>${accts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select>
+    <input type="text" id="dn-t" placeholder="Type a note and press Enter" onkeydown="if(event.key==='Enter')addDaily()">
+    <button class="primary" onclick="addDaily()">Add</button>
+   </div>
+   <div class="tbl" style="margin-top:18px">
+    <div class="tr head" style="${cols}"><div>Time</div><div>Type</div><div>Entry</div><div></div></div>
+    ${list.map(e=>dailyRow(e,cols,isPast)).join("")||`<div class="empty">Nothing logged ${isToday?"yet today":"on this day"}.</div>`}
+   </div>
+   <div class="hint">Click an entry to add bullet notes under it. Click a bullet to delete it.</div>`;
+}
+function dailyRow(e,cols,isPast){
+  const n=(e.notes||[]).length, open=openNotes.has(e.id), name=acctName(e.acct);
+  return `<div class="tr" style="${cols}">
+   <div class="d">${timeOf(e.ts)}</div>
+   <div class="type ${e.type}">${e.type==="Task"?`<label class="q" style="display:inline-flex;gap:6px" onclick="event.stopPropagation()"><input type="checkbox" ${e.done?"checked":""} onchange="toggleDaily('${e.id}')">Task</label>`:e.type}</div>
+   <div class="entry ${e.done?"done":""}" onclick="toggleOpen('${e.id}')"><span class="txt">${esc(e.t)}</span>${name?`<span class="tag" onclick="event.stopPropagation();go('${e.acct}')">${esc(name)}</span>`:""}${n?`<span class="nc">${n} note${n===1?"":"s"} ${open?"&#9662;":"&#9656;"}</span>`:""}${e.carried?`<span class="nc">carried from ${fmt(e.carried)}</span>`:""}</div>
+   <div class="acts">${e.logged?`<span class="logged">On timeline</span>`:(e.acct&&name?`<button class="link" onclick="logToAccount('${e.id}')">Send to timeline</button>`:"")}${isPast&&e.type==="Task"&&!e.done?`<button class="link" onclick="carryOne('${e.id}')">Bring to today</button>`:""}<button class="link" onclick="retag('${e.id}')">Tag</button><button class="x" title="Delete" onclick="delDaily('${e.id}')">&#x2715;</button></div>
+   ${open?`<div class="bullets"><ul>${(e.notes||[]).map((b,i)=>`<li title="Click to delete" onclick="delBullet('${e.id}',${i})">${esc(b.t)}</li>`).join("")}</ul><input type="text" id="b-${e.id}" placeholder="Add a bullet and press Enter" onkeydown="if(event.key==='Enter')addBullet('${e.id}')"></div>`:""}
+  </div>`;
+}
+function acctDaily(a){
+  const list=(data.daily||[]).filter(e=>e.acct===a.id).sort((x,y)=>y.d.localeCompare(x.d)||(y.ts||0)-(x.ts||0));
+  if(!list.length)return"";
+  const c="grid-template-columns:110px 80px minmax(0,1fr)";
+  return `<h2>From Daily Notes</h2><div class="tbl click">
+   <div class="tr head" style="${c}"><div>Date</div><div>Type</div><div>Entry</div></div>
+   ${list.slice(0,25).map(e=>`<div class="tr" style="${c}" onclick="goDaily('${e.d}')"><div class="d">${fmt(e.d)}</div><div class="type ${e.type}">${e.type}</div><div>${esc(e.t)}${(e.notes||[]).length?`<ul style="margin:4px 0 0;padding-left:18px;color:var(--body)">${e.notes.map(b=>`<li>${esc(b.t)}</li>`).join("")}</ul>`:""}</div></div>`).join("")}
+  </div>`;
+}
+function addDaily(){
+  const el=document.getElementById("dn-t");const t=el.value.trim();if(!t){el.focus();return}
+  const type=document.getElementById("dn-type").value, acct=document.getElementById("dn-acct").value;
+  try{localStorage.setItem("rcg-last-type",type)}catch(e){}
+  (data.daily=data.daily||[]).push({id:"d"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),d:dailyDate,ts:Date.now(),type,acct,t,done:false,notes:[]});
+  save();render();
+  const a2=document.getElementById("dn-acct");if(a2)a2.value=acct;
+  document.getElementById("dn-t").focus();
+}
+function toggleOpen(id){openNotes.has(id)?openNotes.delete(id):openNotes.add(id);render();const b=document.getElementById("b-"+id);if(b)b.focus()}
+function addBullet(id){const el=document.getElementById("b-"+id);const t=el.value.trim();if(!t)return;(dEntry(id).notes=dEntry(id).notes||[]).push({t,ts:Date.now()});save();render();document.getElementById("b-"+id).focus()}
+function delBullet(id,i){if(!confirm("Delete this bullet?"))return;dEntry(id).notes.splice(i,1);save();render()}
+function toggleDaily(id){const e=dEntry(id);e.done=!e.done;save();render()}
+function delDaily(id){if(!confirm("Delete this entry and its notes?"))return;data.daily=data.daily.filter(e=>e.id!==id);save();render()}
+function carryOne(id){const e=dEntry(id);if(!e.carried)e.carried=e.d;e.d=today();e.ts=Date.now();save();render()}
+function carryAll(){(data.daily||[]).filter(e=>e.type==="Task"&&!e.done&&e.d<today()).forEach(e=>{if(!e.carried)e.carried=e.d;e.d=today();e.ts=Date.now()});save();render()}
+function retag(id){
+  const e=dEntry(id);const names=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name));
+  const pick=prompt("Tag to which account? Type the name exactly, or leave blank for none.\n\n"+names.map(a=>a.name).join("\n"),acctName(e.acct));
+  if(pick===null)return;const m=names.find(a=>a.name.toLowerCase()===pick.trim().toLowerCase());
+  if(pick.trim()&&!m){alert("No account named \""+pick+"\".");return}
+  e.acct=m?m.id:"";save();render();
+}
+function logToAccount(id){
+  const e=dEntry(id);const a=data.accounts.find(x=>x.id===e.acct);if(!a)return;
+  const extra=(e.notes||[]).length?": "+e.notes.map(n=>n.t).join("; "):"";
+  (a.timeline=a.timeline||[]).push({d:e.d,t:(e.type==="Meeting"?"Meeting: ":"")+e.t+extra});
+  a.updated=today();e.logged=true;save();render();
 }
 
 /* ---------- edits ---------- */
