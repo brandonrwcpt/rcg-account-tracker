@@ -106,6 +106,19 @@ mark{background:#E7ECF0;color:var(--navy);font-weight:700;padding:0 2px}
 button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidden}
 .tr:hover button.link.sm{visibility:visible}
 .hint{font-size:13px;color:var(--muted);margin-top:6px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:40px;align-items:start}
+.dgrid h2{display:flex;justify-content:space-between;align-items:baseline}
+.dgrid h2 a{font-size:13px;font-weight:600;color:var(--slate);cursor:pointer}
+.dgrid h2 a:hover{color:var(--navy);text-decoration:underline}
+.why{font-size:12.5px;font-weight:700;letter-spacing:.5px;color:var(--red)}
+.bar5{display:grid;grid-template-columns:150px minmax(0,1fr) 30px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.bar5 .b{height:10px;background:var(--soft2)}
+.bar5 .b i{display:block;height:100%;background:var(--navy)}
+.bar5 .n{font-weight:700;color:var(--navy);text-align:right}
+.sum.five{grid-template-columns:repeat(5,1fr)}
+.cap{display:flex;gap:8px;margin-top:22px}
+.cap input[type=text]{flex:1}
+@media (max-width:900px){.dgrid{grid-template-columns:1fr}.sum.five{grid-template-columns:repeat(3,1fr)}}
 textarea{font:inherit;color:var(--ink);border:1px solid var(--rule);padding:8px 10px;background:#fff;border-radius:0;width:100%;resize:vertical;line-height:1.5}
 textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
 .add textarea{flex:1;min-width:220px}
@@ -143,7 +156,7 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 </head>
 <body>
 <div class="page">
-  <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc." onclick="go(null)"><div class="lbl">RCG Tracker</div></div>
+  <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc." onclick="goDash()"><div class="lbl">RCG Tracker</div></div>
   <div class="bar">
     <div class="search"><input id="q" type="text" placeholder="Search everything: Curtis, printer, Windows 11" oninput="render()"></div>
     <div class="file"><span class="dot" id="dot"></span><span id="fileLbl">Not connected</span></div>
@@ -157,7 +170,7 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 <script>
 const STATUSES=["Active","Waiting on client","Waiting on us","Quoted","On hold","Won","Lost"];
 const CACHE_KEY="rcg-account-tracker-cache";
-let editNote=null, fileHandle=null, pendingHandle=null, saveTimer=null, current=null, view="home", dailyDate=null, openNotes=new Set();
+let editNote=null, fileHandle=null, pendingHandle=null, saveTimer=null, current=null, view="dash", dailyDate=null, openNotes=new Set();
 const seed={version:1,accounts:[]};
 let data=loadCache()||structuredClone(seed);
 
@@ -230,10 +243,11 @@ function exportBackup(){
 
 /* ---------- views ---------- */
 function go(id){editNote=null;current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function goDash(){editNote=null;current=null;view="dash";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
@@ -248,10 +262,64 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="daily"?renderDaily():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
+function greet(){const h=new Date().getHours();return h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
+function renderDash(){
+  const td=today(), open=data.accounts.filter(a=>!closed(a));
+  const daily=data.daily||[];
+  const tasks=daily.filter(e=>e.type==="Task"&&!e.done&&e.d<=td).sort((a,b)=>a.d.localeCompare(b.d)||(a.ts||0)-(b.ts||0));
+  const attention=open.filter(a=>flags(a).length).sort((a,b)=>(a.nextDate||"9999").localeCompare(b.nextDate||"9999"));
+  const soon=open.filter(a=>a.nextDate&&a.nextDate>=td&&a.nextDate<=shiftDay(td,7)).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));
+  const qs=[];data.accounts.forEach(a=>(a.questions||[]).forEach((q,i)=>{if(!q.done)qs.push({a,q,i})}));
+  const recent=[];
+  data.accounts.forEach(a=>(a.timeline||[]).forEach(x=>recent.push({d:x.d,t:x.t,a,k:0})));
+  daily.forEach(e=>recent.push({d:e.d,t:e.t,a:data.accounts.find(x=>x.id===e.acct),daily:e,k:e.ts||0}));
+  recent.sort((x,y)=>y.d.localeCompare(x.d)||y.k-x.k);
+  const counts=STATUSES.map(s=>[s,data.accounts.filter(a=>a.status===s).length]).filter(x=>x[1]);
+  const max=Math.max(1,...counts.map(x=>x[1]));
+  const c3="grid-template-columns:minmax(0,1fr) 120px";
+  return `<div class="eyebrow">${weekday(td)}, ${longDate(td)}</div>
+   <div class="titlerow"><h1>${greet()}, Brandon</h1><div style="display:flex;gap:8px"><button onclick="goDaily(today())">Daily Notes</button><button class="primary" onclick="addAccount()">Add account</button></div></div>
+   <div class="cap"><select id="qc-type"><option>Task</option><option selected>Note</option><option>Meeting</option></select><select id="qc-acct"><option value="">No account</option>${[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select><input type="text" id="qc-t" placeholder="Quick capture to today's Daily Notes. Press Enter." onkeydown="if(event.key==='Enter')quickCap()"><button class="primary" onclick="quickCap()">Add</button></div>
+   <div class="sum five">
+    <div><div class="n">${open.length}</div><div class="t">Open accounts</div></div>
+    <div><div class="n">${open.filter(a=>a.status==="Waiting on us").length}</div><div class="t">Waiting on us</div></div>
+    <div><div class="n">${attention.length}</div><div class="t">Need attention</div></div>
+    <div><div class="n">${tasks.length}</div><div class="t">Open tasks</div></div>
+    <div><div class="n">${qs.length}</div><div class="t">Open questions</div></div>
+   </div>
+   <div class="dgrid">
+    <div>
+     <h2>Needs Attention</h2>
+     <div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div><div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div></div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>
+
+     <h2>Due This Week</h2>
+     <div class="tbl click">${soon.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div><div style="font-size:14px">${esc(a.nextStep)}</div></div><div style="text-align:right">${a.nextDate===td?`<span class="why">Today</span>`:`<span class="d">${weekday(a.nextDate).slice(0,3)} ${fmt(a.nextDate)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>
+
+     <h2>Recent Activity</h2>
+     <div class="tbl">${recent.slice(0,8).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}</div>
+    </div>
+    <div>
+     <h2>Open Tasks <a onclick="goDaily(today())">Daily Notes</a></h2>
+     <div class="tbl">${tasks.slice(0,10).map(e=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 60px"><label class="q"><input type="checkbox" onchange="toggleDaily('${e.id}')"><span>${esc(e.t)}${acctName(e.acct)?`<span class="tag" onclick="event.preventDefault();event.stopPropagation();go('${e.acct}')">${esc(acctName(e.acct))}</span>`:""}</span></label><div class="d" style="text-align:right;font-size:13px">${e.d<td?`<span class="why">${fmt(e.d)}</span>`:"Today"}</div></div>`).join("")||`<div class="empty">No open tasks.</div>`}${tasks.length>10?`<div class="empty">+${tasks.length-10} more in Daily Notes</div>`:""}</div>
+
+     <h2>Open Questions</h2>
+     <div class="tbl">${qs.slice(0,8).map(x=>`<div class="tr" style="grid-template-columns:minmax(0,1fr);cursor:pointer" onclick="go('${x.a.id}')"><div><span class="k">${esc(x.a.name)}</span><div style="font-size:14px">${esc(x.q.t)}</div></div></div>`).join("")||`<div class="empty">No open questions.</div>`}</div>
+
+     <h2>Accounts by Status</h2>
+     <div style="border-top:2px solid var(--navy)">${counts.map(([s,n])=>`<div class="bar5"><div>${st(s)}</div><div class="b"><i style="width:${Math.round(n/max*100)}%"></i></div><div class="n">${n}</div></div>`).join("")||`<div class="empty">No accounts yet.</div>`}</div>
+    </div>
+   </div>`;
+}
+function quickCap(){
+  const el=document.getElementById("qc-t");const t=el.value.trim();if(!t){el.focus();return}
+  const type=document.getElementById("qc-type").value, acct=document.getElementById("qc-acct").value;
+  (data.daily=data.daily||[]).push({id:"d"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),d:today(),ts:Date.now(),type,acct,t,done:false,notes:[]});
+  save();render();document.getElementById("qc-type").value=type;document.getElementById("qc-t").focus();
+}
 function renderHome(){
   const open=data.accounts.filter(a=>!closed(a));
   const qs=data.accounts.reduce((n,a)=>n+(a.questions||[]).filter(x=>!x.done).length,0);
