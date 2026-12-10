@@ -1,0 +1,3 @@
+# Never commit client data
+*.json
+!manifest.webmanifest

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCG Account Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#001942">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#001942;--slate:#435D78;--ink:#1C2430;--body:#36404D;--muted:#5A6573;--rule:#C9D1DA;--soft:#F3F5F7;--soft2:#E7ECF0;--pale:#ABBBC8;--red:#9B2525;--red-bg:#F6E3E3}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff}
+body{font-family:"Source Sans 3","Segoe UI",system-ui,sans-serif;color:var(--ink);font-size:15px;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:1px solid var(--navy);background:#fff;color:var(--navy);padding:7px 14px;font-weight:600;font-size:14px;border-radius:0}
+button:hover{background:var(--soft)}
+button.primary{background:var(--navy);color:#fff}
+button.primary:hover{background:#0b2a5c}
+button.link{border:none;background:none;color:var(--slate);padding:2px 4px;font-weight:600}
+button.link:hover{color:var(--navy);text-decoration:underline;background:none}
+button.x{border:none;background:none;color:#A0A8B2;padding:0 4px;font-weight:400;visibility:hidden}
+button.x:hover{color:var(--red);background:none}
+input,select{font:inherit;color:var(--ink);border:1px solid var(--rule);padding:7px 10px;background:#fff;border-radius:0}
+input:focus,select:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+
+/* page header, like the Overview's inner pages */
+.page{width:100%;max-width:1080px;margin:0 auto;padding:36px 48px 40px;flex:1}
+.hdr{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--navy);padding-bottom:12px}
+.hdr img{height:58px;display:block;cursor:pointer}
+.hdr .lbl{font-size:12px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--slate)}
+.bar{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.bar .search{flex:1;min-width:260px}
+.bar .search input{width:100%}
+.file{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;display:inline-block;background:#C98A1B}
+.dot.ok{background:#2E8B57}
+.nav{display:flex;gap:18px;flex-wrap:wrap;padding:12px 0 0;font-size:14px}
+.nav a{color:var(--muted);cursor:pointer;padding-bottom:6px;border-bottom:2px solid transparent;text-decoration:none}
+.nav a:hover{color:var(--navy)}
+.nav a.on{color:var(--navy);font-weight:600;border-bottom-color:var(--navy)}
+
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--slate);margin-top:30px}
+h1{margin:8px 0 0;font-size:32px;font-weight:700;line-height:1.1;color:var(--navy)}
+h2{margin:34px 0 10px;font-size:20px;font-weight:700;color:var(--navy)}
+.lead{margin:8px 0 0;font-size:16px;line-height:1.55;color:var(--body)}
+.meta{font-size:13px;color:var(--muted);margin-top:6px}
+.titlerow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+
+/* tables, like the Overview's program table */
+.tbl{border-top:2px solid var(--navy);margin-top:14px}
+.tr{display:grid;column-gap:20px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14.5px;line-height:1.5;color:var(--body);align-items:start}
+.tr.head{border-bottom:1px solid var(--navy);font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate);padding:9px 0}
+.tr .k{font-weight:700;color:var(--navy)}
+.tr .k small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.tr .d{color:var(--muted);white-space:nowrap}
+.tr .who{color:var(--muted);text-align:right}
+.tr:hover button.x{visibility:visible}
+.click .tr:not(.head){cursor:pointer}
+.click .tr:not(.head):hover{background:var(--soft)}
+.empty{color:var(--muted);font-size:14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+
+/* snapshot uses the same two-column table look */
+.snapbox{border:1.5px solid var(--navy);padding:16px 22px 6px;margin-top:28px;background:#fff}
+.snapbox .lbl{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--slate);padding-bottom:10px;border-bottom:2px solid var(--navy)}
+.snap{border-top:none;margin-top:0}
+.snap .tr{grid-template-columns:170px minmax(0,1fr);align-items:center}
+.snap .tr:last-child{border-bottom:none}
+.snap input,.snap select{width:100%}
+
+/* summary strip */
+.sum{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--navy);border-bottom:1px solid var(--rule);margin-top:24px}
+.sum>div{padding:14px 18px;border-left:1px solid var(--rule)}
+.sum>div:first-child{border-left:none;padding-left:0}
+.sum .n{font-size:28px;font-weight:700;color:var(--navy);line-height:1.1}
+.sum .t{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--slate);margin-top:4px}
+
+/* status, restrained */
+.st{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--navy);white-space:nowrap}
+.st i{width:9px;height:9px;display:inline-block;transform:rotate(45deg)}
+.st-active i{background:#4C7296}
+.st-waiting-on-client i{background:#ADC2D4}
+.st-waiting-on-us i{background:var(--navy)}
+.st-quoted i{background:#7A93AD}
+.st-won i{background:#2E8B57}
+.st-lost i,.st-on-hold i{background:#B8C0C8}
+.flag{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:1px 6px;background:var(--red-bg);color:var(--red)}
+
+/* notes, like the Overview's gray callouts */
+.note{background:var(--soft);padding:14px 18px;font-size:14.5px;line-height:1.5;color:var(--body);margin-top:18px}
+.note b{color:var(--navy)}
+.note.warn{background:#FBF2DF}
+
+.add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.add input[type=text]{flex:1;min-width:220px}
+.q{display:flex;align-items:flex-start;gap:10px}
+.q input{margin-top:3px;width:16px;height:16px;accent-color:var(--navy)}
+.q.done span{color:var(--muted);text-decoration:line-through}
+
+mark{background:#E7ECF0;color:var(--navy);font-weight:700;padding:0 2px}
+.danger{color:var(--red)!important}
+
+/* footer bar, like the Overview cover */
+.foot{background:var(--navy);color:#fff;padding:18px 48px;display:flex;justify-content:space-between;font-size:13px;margin-top:auto}
+.foot span{color:var(--pale)}
+
+.center{text-align:center;padding:70px 0}
+.center p{max-width:520px;margin:12px auto 24px;color:var(--body);line-height:1.55}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc." onclick="go(null)"><div class="lbl">Account Tracker</div></div>
+  <div class="bar">
+    <div class="search"><input id="q" type="text" placeholder="Search everything: Curtis, printer, Windows 11" oninput="render()"></div>
+    <div class="file"><span class="dot" id="dot"></span><span id="fileLbl">Not connected</span></div>
+    <button onclick="connectFile()">Open data file</button>
+    <button onclick="newFile()">New data file</button>
+  </div>
+  <div id="app"></div>
+</div>
+<div class="foot"><div>Response Computer Group, Inc. &#160;|&#160; <span>Account Tracker</span></div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+
+<script>
+const STATUSES=["Active","Waiting on client","Waiting on us","Quoted","On hold","Won","Lost"];
+const CACHE_KEY="rcg-account-tracker-cache";
+let fileHandle=null, pendingHandle=null, saveTimer=null, current=null;
+const seed={version:1,accounts:[]};
+let data=loadCache()||structuredClone(seed);
+
+/* ---------- helpers ---------- */
+function loadCache(){try{const s=localStorage.getItem(CACHE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmt(d){if(!d)return"";const [y,m,dd]=d.split("-").map(Number);const mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1];return mo+" "+dd+(y!==new Date().getFullYear()?", "+y:"")}
+function longDate(d){if(!d)return"";const [y,m,dd]=d.split("-").map(Number);return ["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+dd+", "+y}
+function daysSince(d){if(!d)return 0;const [y,m,dd]=d.split("-").map(Number);return Math.floor((new Date().setHours(0,0,0,0)-new Date(y,m-1,dd))/86400000)}
+function lastTouch(a){return (a.timeline||[]).map(x=>x.d).sort().pop()||a.updated||""}
+function closed(a){return a.status==="Won"||a.status==="Lost"}
+function flags(a){const f=[];if(closed(a))return f;const n=daysSince(lastTouch(a));if(n>14)f.push("Quiet "+n+" days");if(a.nextDate&&a.nextDate<today())f.push("Overdue");return f}
+function byDate(arr){return [...arr].map((x,i)=>({...x,_i:i})).sort((a,b)=>b.d.localeCompare(a.d)||a._i-b._i)}
+function acc(){return data.accounts.find(a=>a.id===current)}
+function st(s){return `<span class="st st-${String(s).toLowerCase().replace(/[^a-z]+/g,"-")}"><i></i>${esc(s)}</span>`}
+function flagHtml(a){return flags(a).map(f=>`<span class="flag">${f}</span>`).join("")}
+
+/* ---------- saving ---------- */
+function touch(){const a=acc();if(a)a.updated=today();save()}
+function save(){
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
+  clearTimeout(saveTimer);saveTimer=setTimeout(writeFile,300);
+}
+async function writeFile(){
+  if(!fileHandle)return;
+  try{const w=await fileHandle.createWritable();await w.write(JSON.stringify(data,null,2));await w.close();setFileStatus(true)}
+  catch(e){setFileStatus(false,"Couldn't save. Click Open data file.")}
+}
+function setFileStatus(ok,msg){
+  document.getElementById("dot").className="dot"+(ok?" ok":"");
+  document.getElementById("fileLbl").textContent=msg||(ok?"Saved to "+fileHandle.name:"Not connected");
+}
+const pickerOpts={types:[{description:"Account data",accept:{"application/json":[".json"]}}]};
+async function connectFile(){
+  if(!window.showOpenFilePicker){alert("This browser can't open files directly. Use Microsoft Edge or Chrome.");return}
+  try{
+    const [h]=await window.showOpenFilePicker(pickerOpts);
+    if((await h.requestPermission({mode:"readwrite"}))!=="granted")return;
+    const parsed=JSON.parse(await (await h.getFile()).text());
+    if(!parsed.accounts)throw new Error("bad");
+    fileHandle=h;pendingHandle=null;data=parsed;await rememberHandle(h);
+    try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
+    setFileStatus(true);render();
+  }catch(e){if(e.name!=="AbortError")alert("That file isn't an Account Tracker data file.")}
+}
+async function newFile(){
+  if(!window.showSaveFilePicker){alert("This browser can't save files directly. Use Microsoft Edge or Chrome.");return}
+  try{
+    const h=await window.showSaveFilePicker({...pickerOpts,suggestedName:"RCG Accounts Data.json"});
+    fileHandle=h;pendingHandle=null;await rememberHandle(h);await writeFile();render();
+  }catch(e){}
+}
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("rcg-tracker",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function rememberHandle(h){try{const db=await idb();db.transaction("h","readwrite").objectStore("h").put(h,"file")}catch(e){}}
+async function recallHandle(){try{const db=await idb();return await new Promise(r=>{const q=db.transaction("h").objectStore("h").get("file");q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+async function reconnect(){
+  try{
+    if((await pendingHandle.requestPermission({mode:"readwrite"}))!=="granted")return;
+    const parsed=JSON.parse(await (await pendingHandle.getFile()).text());
+    fileHandle=pendingHandle;pendingHandle=null;data=parsed;
+    try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
+    setFileStatus(true);render();
+  }catch(e){alert("Couldn't reopen the data file. Click Open data file and pick it again.")}
+}
+function exportBackup(){
+  const b=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="RCG Accounts Backup "+today()+".json";a.click();
+}
+
+/* ---------- views ---------- */
+function go(id){current=id;document.getElementById("q").value="";render();window.scrollTo(0,0)}
+
+function nav(){
+  return `<div class="nav"><a class="${current?"":"on"}" onclick="go(null)">All accounts</a>`+
+   [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
+}
+
+function render(){
+  const app=document.getElementById("app");
+  if(pendingHandle&&!fileHandle){
+    app.innerHTML=`<div class="center"><div class="eyebrow">Welcome back</div><h1>Reconnect to your data file</h1>
+      <p>Edge needs your OK to open <b>${esc(pendingHandle.name)}</b> again. Nothing can be edited until it's reconnected, so no changes get lost.</p>
+      <button class="primary" onclick="reconnect()">Reconnect</button><div style="margin-top:14px"><button class="link" onclick="connectFile()">Pick a different file</button></div></div>`;
+    return;
+  }
+  const q=document.getElementById("q").value.trim();
+  let html=nav();
+  if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
+  html+= q?renderSearch(q):(current&&acc()?renderAccount(acc()):renderHome());
+  app.innerHTML=html;
+}
+
+function renderHome(){
+  const open=data.accounts.filter(a=>!closed(a));
+  const qs=data.accounts.reduce((n,a)=>n+(a.questions||[]).filter(x=>!x.done).length,0);
+  const rows=[...data.accounts].sort((a,b)=>(closed(a)-closed(b))||((a.nextDate||"9999").localeCompare(b.nextDate||"9999")));
+  const cols="grid-template-columns:minmax(0,1.3fr) 160px minmax(0,1.6fr) 80px 150px";
+  return `<div class="eyebrow">Account Overview</div>
+   <div class="titlerow"><h1>All Accounts</h1><div style="display:flex;gap:8px"><button onclick="exportBackup()">Download backup</button><button class="primary" onclick="addAccount()">Add account</button></div></div>
+   <p class="lead">Where every open account stands, what happens next, and when it was last touched.</p>
+   <div class="sum">
+    <div><div class="n">${open.length}</div><div class="t">Open accounts</div></div>
+    <div><div class="n">${open.filter(a=>a.status==="Waiting on us").length}</div><div class="t">Waiting on us</div></div>
+    <div><div class="n">${open.filter(a=>flags(a).length).length}</div><div class="t">Quiet or overdue</div></div>
+    <div><div class="n">${qs}</div><div class="t">Open questions</div></div>
+   </div>
+   <div class="tbl click" style="margin-top:28px">
+    <div class="tr head" style="${cols}"><div>Account</div><div>Status</div><div>Next step</div><div>Due</div><div>Last touch</div></div>
+    ${rows.map(a=>`<div class="tr" style="${cols}" onclick="go('${a.id}')"><div class="k">${esc(a.name)}<small>${esc(a.title)}</small></div><div>${st(a.status)}</div><div>${esc(a.nextStep)}</div><div>${fmt(a.nextDate)}</div><div>${fmt(lastTouch(a))}${flagHtml(a)}</div></div>`).join("")||`<div class="empty">No accounts yet. Open your data file, or click Add account to start.</div>`}
+   </div>`;
+}
+
+function renderAccount(a){
+  const statusOpts=STATUSES.map(s=>`<option ${s===a.status?"selected":""}>${s}</option>`).join("");
+  const tl=byDate(a.timeline||[]), de=byDate(a.decisions||[]), dc=byDate(a.docs||[]);
+  const c3="grid-template-columns:110px minmax(0,1fr) 24px", c4="grid-template-columns:110px minmax(0,1fr) 110px 24px";
+  return `<div class="eyebrow">${esc(a.title)||"Account"}</div>
+   <div class="titlerow"><h1>${esc(a.name)}</h1><div><button class="link" onclick="renameAccount()">Rename</button><button class="link danger" onclick="deleteAccount()">Delete account</button></div></div>
+   <div class="meta">Last updated ${longDate(a.updated)}${flagHtml(a)}</div>
+
+   <div class="snapbox"><div class="lbl">Snapshot</div>
+   <div class="tbl snap">
+    <div class="tr"><div class="k">Status</div><div style="display:flex;gap:14px;align-items:center">${st(a.status)}<select style="width:auto" onchange="setF('status',this.value)">${statusOpts}</select></div></div>
+    <div class="tr"><div class="k">Next step</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(a.nextStep)}" onchange="setF('nextStep',this.value)" placeholder="What happens next"><input type="date" value="${esc(a.nextDate)}" onchange="setF('nextDate',this.value)"></div></div>
+    <div class="tr"><div class="k">Contact</div><input value="${esc(a.contact)}" onchange="setF('contact',this.value)" placeholder="Name, role, phone"></div>
+    <div class="tr"><div class="k">Deal</div><input value="${esc(a.deal)}" onchange="setF('deal',this.value)" placeholder="What's being quoted and for how much"></div>
+    <div class="tr"><div class="k">Last touch</div><div>${longDate(lastTouch(a))}</div></div>
+    <div class="tr"><div class="k">Files</div><div style="display:flex;gap:8px"><input value="${esc(a.filesLink)}" onchange="setF('filesLink',this.value)" placeholder="Paste the OneDrive or SharePoint folder link">${a.filesLink?`<button onclick="openFiles()">Open folder</button>`:""}</div></div>
+   </div></div>
+
+   <h2>Timeline</h2>
+   <div class="tbl">
+    <div class="tr head" style="${c3}"><div>Date</div><div>What happened</div><div></div></div>
+    ${tl.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}</div><button class="x" title="Delete" onclick="del('timeline',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing logged yet.</div>`}
+   </div>
+   <div class="add"><input type="date" id="tl-d" value="${today()}"><input type="text" id="tl-t" placeholder="What happened: call, email, quote sent, Colin asked" onkeydown="if(event.key==='Enter')addRow('timeline')"><button onclick="addRow('timeline')">Add</button></div>
+
+   <h2>Decisions</h2>
+   <div class="tbl">
+    <div class="tr head" style="${c4}"><div>Date</div><div>Decision</div><div style="text-align:right">Made by</div><div></div></div>
+    ${de.map(x=>`<div class="tr" style="${c4}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}</div><div class="who">${esc(x.w)}</div><button class="x" title="Delete" onclick="del('decisions',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">No decisions logged yet.</div>`}
+   </div>
+   <div class="add"><input type="date" id="de-d" value="${today()}"><input type="text" id="de-t" placeholder="What was decided" onkeydown="if(event.key==='Enter')addRow('decisions')"><input type="text" id="de-w" placeholder="Made by" style="flex:0 0 150px;min-width:0" onkeydown="if(event.key==='Enter')addRow('decisions')"><button onclick="addRow('decisions')">Add</button></div>
+
+   <h2>Documents Sent</h2>
+   <div class="tbl">
+    <div class="tr head" style="${c3}"><div>Date</div><div>Document</div><div></div></div>
+    ${dc.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div class="k" style="font-weight:600">${esc(x.t)}</div><button class="x" title="Delete" onclick="del('docs',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing sent yet.</div>`}
+   </div>
+   <div class="add"><input type="date" id="dc-d" value="${today()}"><input type="text" id="dc-t" placeholder="File name or what was sent" onkeydown="if(event.key==='Enter')addRow('docs')"><button onclick="addRow('docs')">Add</button></div>
+
+   <h2>Open Questions</h2>
+   <div class="tbl">
+    ${(a.questions||[]).map((x,i)=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 24px"><label class="q ${x.done?"done":""}"><input type="checkbox" ${x.done?"checked":""} onchange="toggleQ(${i})"><span>${esc(x.t)}</span></label><button class="x" title="Delete" onclick="del('questions',${i})">&#x2715;</button></div>`).join("")||`<div class="empty">No open questions.</div>`}
+   </div>
+   <div class="add"><input type="text" id="qu-t" placeholder="Something you need an answer on" onkeydown="if(event.key==='Enter')addQ()"><button onclick="addQ()">Add</button></div>`;
+}
+
+function renderSearch(q){
+  const ql=q.toLowerCase(), hits=[];
+  const rx=new RegExp("("+esc(q).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig");
+  for(const a of data.accounts){
+    const check=(sec,text,d)=>{if(String(text||"").toLowerCase().includes(ql))hits.push({a,sec,text,d})};
+    check("Account",a.name+" "+a.title);
+    ["nextStep","contact","deal"].forEach(k=>check("Snapshot",a[k]));
+    (a.timeline||[]).forEach(x=>check("Timeline",x.t,x.d));
+    (a.decisions||[]).forEach(x=>check("Decision",x.t+(x.w?" ("+x.w+")":""),x.d));
+    (a.docs||[]).forEach(x=>check("Document",x.t,x.d));
+    (a.questions||[]).forEach(x=>check("Question",x.t));
+  }
+  const cols="grid-template-columns:200px 120px minmax(0,1fr)";
+  return `<div class="eyebrow">Search</div><h1>${hits.length} result${hits.length===1?"":"s"} for "${esc(q)}"</h1>
+   <div class="tbl click" style="margin-top:22px">
+    <div class="tr head" style="${cols}"><div>Account</div><div>Section</div><div>Entry</div></div>
+    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="go('${h.a.id}')"><div class="k">${esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
+   </div>`;
+}
+
+/* ---------- edits ---------- */
+function setF(k,v){acc()[k]=v;touch();render()}
+function addRow(kind){
+  const p={timeline:"tl",decisions:"de",docs:"dc"}[kind];
+  const el=document.getElementById(p+"-t");const t=el.value.trim();if(!t){el.focus();return}
+  const row={d:document.getElementById(p+"-d").value||today(),t};
+  if(kind==="decisions")row.w=document.getElementById("de-w").value.trim();
+  (acc()[kind]=acc()[kind]||[]).push(row);touch();render();
+  document.getElementById(p+"-t").focus();
+}
+function addQ(){const el=document.getElementById("qu-t");const t=el.value.trim();if(!t){el.focus();return}(acc().questions=acc().questions||[]).push({t,done:false});touch();render();document.getElementById("qu-t").focus()}
+function toggleQ(i){const x=acc().questions[i];x.done=!x.done;touch();render()}
+function del(kind,i){if(!confirm("Delete this entry?"))return;acc()[kind].splice(i,1);touch();render()}
+function openFiles(){const l=acc().filesLink;if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navigator.clipboard&&navigator.clipboard.writeText(l);alert("Folder path copied. Paste it into File Explorer's address bar.")}}
+function addAccount(){
+  const name=prompt("Client name");if(!name||!name.trim())return;
+  const title=prompt("What's the project? For example: Server replacement")||"";
+  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+Date.now().toString(36);
+  data.accounts.push({id,name:name.trim(),title:title.trim(),status:"Active",nextStep:"",nextDate:"",contact:"",deal:"",filesLink:"",updated:today(),timeline:[],decisions:[],docs:[],questions:[]});
+  save();go(id);
+}
+function renameAccount(){const a=acc();const n=prompt("Client name",a.name);if(n===null)return;const t=prompt("Project",a.title);if(t===null)return;a.name=n.trim()||a.name;a.title=t.trim();touch();render()}
+function deleteAccount(){const a=acc();if(prompt('Type DELETE to remove "'+a.name+'" and everything in it.')!=="DELETE")return;data.accounts=data.accounts.filter(x=>x.id!==a.id);save();go(null)}
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+(async()=>{
+  render();
+  const h=await recallHandle();
+  if(h){
+    try{
+      if((await h.queryPermission({mode:"readwrite"}))==="granted"){
+        data=JSON.parse(await (await h.getFile()).text());fileHandle=h;setFileStatus(true);
+      }else{pendingHandle=h}
+    }catch(e){pendingHandle=h}
+    render();
+  }
+})();
+</script>
+</body>
+</html>
