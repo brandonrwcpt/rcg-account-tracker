@@ -1,6 +1,6 @@
 {
-  "name": "RCG Account Tracker",
-  "short_name": "Accounts",
+  "name": "RCG Tracker",
+  "short_name": "RCG Tracker",
   "description": "Client account status, timeline, decisions and open questions.",
   "start_url": "./",
   "scope": "./",

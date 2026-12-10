@@ -1,4 +1,4 @@
-# RCG Account Tracker
+# RCG Tracker
 
 A small web app for tracking client accounts: status, next step, timeline, decisions, documents sent and open questions.
 

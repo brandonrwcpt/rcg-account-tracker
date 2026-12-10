@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RCG Account Tracker</title>
+<title>RCG Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#001942">
 <link rel="icon" href="icons/icon-192.png">
@@ -139,7 +139,7 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
 </head>
 <body>
 <div class="page">
-  <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc." onclick="go(null)"><div class="lbl">Account Tracker</div></div>
+  <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc." onclick="go(null)"><div class="lbl">RCG Tracker</div></div>
   <div class="bar">
     <div class="search"><input id="q" type="text" placeholder="Search everything: Curtis, printer, Windows 11" oninput="render()"></div>
     <div class="file"><span class="dot" id="dot"></span><span id="fileLbl">Not connected</span></div>
@@ -148,7 +148,7 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
   </div>
   <div id="app"></div>
 </div>
-<div class="foot"><div>Response Computer Group, Inc. &#160;|&#160; <span>Account Tracker</span></div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+<div class="foot"><div>Response Computer Group, Inc. &#160;|&#160; <span>RCG Tracker</span></div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
 
 <script>
 const STATUSES=["Active","Waiting on client","Waiting on us","Quoted","On hold","Won","Lost"];
@@ -198,7 +198,7 @@ async function connectFile(){
     fileHandle=h;pendingHandle=null;data=parsed;await rememberHandle(h);
     try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
     setFileStatus(true);render();
-  }catch(e){if(e.name!=="AbortError")alert("That file isn't an Account Tracker data file.")}
+  }catch(e){if(e.name!=="AbortError")alert("That file isn't an RCG Tracker data file.")}
 }
 async function newFile(){
   if(!window.showSaveFilePicker){alert("This browser can't save files directly. Use Microsoft Edge or Chrome.");return}
