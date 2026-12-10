@@ -1,0 +1,46 @@
+# RCG Tracker: notes for Claude
+
+Brandon Willey's personal work tool at Response Computer Group (RCG) for tracking client accounts, daily notes and meetings. Read this before changing anything.
+
+## What it is
+- A single-page web app: plain HTML, CSS and JavaScript in `index.html`. No frameworks, no build step. Keep it that way.
+- Hosted on GitHub Pages at https://brandonrwcpt.github.io/rcg-account-tracker/ and installed as a desktop app from Microsoft Edge.
+- `sw.js` is a network-first service worker. **Bump `CACHE` in `sw.js` (rcg-tracker-vN) on every change** so the installed app picks it up.
+- `manifest.webmanifest` and `icons/` make it installable. `assets/rcg-logo.svg` is the oval RCG logo.
+
+## Where the data lives (do not change this without Brandon's OK)
+- All data is in `RCG Accounts Data.json` in Brandon's work OneDrive (`OneDrive - Response Computer Group, Inc > Account Tracker`).
+- The app reads and writes that file through Edge's File System Access API. It keeps a backup copy in localStorage (`rcg-account-tracker-cache`) and remembers the file handle in IndexedDB (`rcg-tracker`).
+- **No client data ever goes in this repo.** The repo is public. `.gitignore` blocks `.json` files except the manifest. Never add sample data with real client names, prices or costs.
+- The app makes no network calls with data. Don't add any analytics, APIs or uploads.
+- Keep the data format backward compatible. Add new fields as optional; never rename or drop existing ones.
+
+## Data shape
+```
+{ version: 1,
+  accounts: [{ id, name, title, status, nextStep, nextDate, contact, deal, filesLink, updated,
+               timeline:[{d,t}], decisions:[{d,t,w}], docs:[{d,t,u?}], questions:[{t,done}],
+               notes:[{d,ts,t,edited?}] }],
+  daily: [{ id, d, ts, type: "Task"|"Note"|"Meeting", acct, t, done, notes:[{t,ts}], carried?, logged? }] }
+```
+Dates are `YYYY-MM-DD` strings. Statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
+
+## Screens
+- **Dashboard** (default): quick capture to Daily Notes, five summary counts, Needs Attention, Due This Week, Open Tasks, Open Questions, Recent Activity, Accounts by Status.
+- **All accounts**: summary strip and account list.
+- **Daily Notes**: day-by-day tasks, notes and meetings with account tags, bullet notes, carry-forward of open tasks, Send to timeline. Modeled on Brandon's OptiTask app.
+- **Account page**: Snapshot box, Client Notes, Timeline, Decisions, Documents Sent (with OneDrive links), Open Questions, From Daily Notes.
+- **Search** covers everything.
+
+## Design rules
+- Matches RCG's MSP Overview document: Source Sans 3, navy `#001942`, slate `#435D78`, rules `#C9D1DA`, gray callouts `#F3F5F7`.
+- Header: logo left, uppercase "RCG TRACKER" label right, 2px navy rule. Navy footer bar with company name and address.
+- Tables: 2px navy top border, uppercase 12px slate column headers, thin gray row lines, bold navy first column.
+- Square corners everywhere. Status markers are small rotated diamonds from the logo. No rounded pills, no gradients, no shadows.
+- Titles use a small uppercase eyebrow over a large navy heading.
+
+## Working with Brandon
+- Direct, casual, no filler. No em dashes in UI text.
+- Prefers complete working changes over instructions to edit by hand.
+- Test changes (Playwright against `index.html` with sample data injected into localStorage) before pushing.
+- Commit and push to `main` when a change is done and tested. Tell him to reopen the app to get it.
