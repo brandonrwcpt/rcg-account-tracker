@@ -20,16 +20,20 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
 { version: 1,
   accounts: [{ id, name, title, status, nextStep, nextDate, contact, deal, filesLink, updated,
                timeline:[{d,t}], decisions:[{d,t,w}], docs:[{d,t,u?}], questions:[{t,done}],
-               notes:[{d,ts,t,edited?}] }],
+               notes:[{d,ts,t,edited?}],
+               projects?:[{ id, name, status, nextStep, nextDate, deal, created, closedOn? }] }],
+  // timeline, decisions, docs and questions rows can carry an optional p: project id
   daily: [{ id, d, ts, type: "Task"|"Note"|"Meeting", acct, t, done, notes:[{t,ts}], carried?, logged? }] }
 ```
-Dates are `YYYY-MM-DD` strings. Statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
+Dates are `YYYY-MM-DD` strings. Account statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
+Project statuses: Upcoming, Quoting, Quoted, In progress, Waiting on client, Waiting on us, On hold, Complete, Lost.
 
 ## Screens
 - **Dashboard** (default): quick capture to Daily Notes, five summary counts, Needs Attention, Due This Week, Open Tasks, Open Questions, Recent Activity, Accounts by Status.
 - **All accounts**: summary strip and account list.
 - **Daily Notes**: day-by-day tasks, notes and meetings with account tags, bullet notes, carry-forward of open tasks, Send to timeline. Modeled on Brandon's OptiTask app.
-- **Account page**: Snapshot box, Client Notes, Timeline, Decisions, Documents Sent (with OneDrive links), Open Questions, From Daily Notes.
+- **Account page**: Snapshot box, Projects (tabs: All plus one per project; picking a project filters Timeline, Decisions, Documents and Open Questions and tags new entries to it), Client Notes (shared across projects), Timeline, Decisions, Documents (with OneDrive links), Open Questions, From Daily Notes.
+- **Print brief**: button in the Projects box. Prints a one-page Project Brief (selected project) or Account Brief (All) for meetings with Colin and Randy. Built in `#print` and shown only by `@media print`.
 - **Search** covers everything.
 
 ## Design rules
