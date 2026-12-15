@@ -284,7 +284,7 @@ function longDate(d){if(!d)return"";const [y,m,dd]=d.split("-").map(Number);retu
 function daysSince(d){if(!d)return 0;const [y,m,dd]=d.split("-").map(Number);return Math.floor((new Date().setHours(0,0,0,0)-new Date(y,m-1,dd))/86400000)}
 function lastTouch(a){return (a.timeline||[]).map(x=>x.d).sort().pop()||a.updated||""}
 function closed(a){return a.status==="Won"||a.status==="Lost"}
-function flags(a){const f=[];if(closed(a))return f;const n=daysSince(lastTouch(a));if(n>14)f.push("Quiet "+n+" days");if((a.nextDate&&a.nextDate<today())||openProjs(a).some(p=>p.nextDate&&p.nextDate<today()))f.push("Overdue");return f}
+function flags(a){const f=[];if(closed(a))return f;const n=daysSince(lastTouch(a));if(n>14)f.push("Quiet "+n+" days");if((!openProjs(a).length&&a.nextDate&&a.nextDate<today())||openProjs(a).some(p=>p.nextDate&&p.nextDate<today()))f.push("Overdue");return f}
 
 /* ---------- projects ---------- */
 function projs(a){return a.projects||[]}
@@ -452,7 +452,7 @@ function renderDash(){
   const tasks=daily.filter(e=>e.type==="Task"&&!e.done&&e.d<=td).sort((a,b)=>a.d.localeCompare(b.d)||(a.ts||0)-(b.ts||0));
   const attention=open.filter(a=>flags(a).length).sort((a,b)=>(a.nextDate||"9999").localeCompare(b.nextDate||"9999"));
   const soon=[];open.forEach(a=>{
-    if(a.nextDate&&a.nextDate>=td&&a.nextDate<=shiftDay(td,7))soon.push({a,step:a.nextStep,date:a.nextDate});
+    if(!openProjs(a).length&&a.nextDate&&a.nextDate>=td&&a.nextDate<=shiftDay(td,7))soon.push({a,step:a.nextStep,date:a.nextDate});
     openProjs(a).forEach(p=>{if(p.nextDate&&p.nextDate>=td&&p.nextDate<=shiftDay(td,7))soon.push({a,p,step:p.nextStep,date:p.nextDate})});
   });soon.sort((x,y)=>x.date.localeCompare(y.date));
   const qs=[];data.accounts.forEach(a=>(a.questions||[]).forEach((q,i)=>{if(!q.done)qs.push({a,q,i})}));
@@ -476,7 +476,7 @@ function renderDash(){
    <div class="dgrid">
     <div>
      <h2>Needs Attention</h2>
-     <div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div><div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span></div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>
+     <div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span></div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>
 
      <h2>Due This Week</h2>
      <div class="tbl click">${soon.map(x=>`<div class="tr" style="${c3}" onclick="goProj('${x.a.id}','${x.p?x.p.id:"all"}')"><div><div class="k">${esc(x.a.name)}${x.p?` <span class="filt" style="margin-left:4px">${esc(x.p.name)}</span>`:""}</div><div style="font-size:14px">${esc(x.step)}</div></div><div style="text-align:right">${x.date===td?`<span class="why">Today</span>`:`<span class="d">${weekday(x.date).slice(0,3)} ${fmt(x.date)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>
