@@ -220,7 +220,9 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 .tfilters .seg{display:inline-flex;border:1px solid var(--navy)}
 .tfilters .seg a{padding:6px 14px;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer}
 .tfilters .seg a.on{background:var(--navy);color:#fff}
-.addtodo{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px 150px auto;gap:8px;margin-top:16px}
+.addtodo{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 170px 170px 150px auto;gap:8px;margin-top:16px}
+a.mail{color:var(--slate);cursor:pointer;text-decoration:none;font-weight:600}
+a.mail:hover{color:var(--navy);text-decoration:underline}
 .center p{max-width:520px;margin:12px auto 24px;color:var(--body);line-height:1.55}
 </style>
 </head>
@@ -621,12 +623,12 @@ function todoRow(t,compact){
   const late=!t.done&&t.due&&t.due<td;
   const where=a?`<span class="tag" title="Change client or project" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">${esc(a.name)}${pn?" / "+esc(pn):""}</span>`
     :`<span class="tag ghost" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">+ Client / project</span>`;
-  const goA=a?` <a class="sm" style="font-size:12.5px;cursor:pointer;margin-left:6px" onclick="event.stopPropagation();goProj('${a.id}','${t.p||"all"}')">Open</a>`:"";
-  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}</div>${a?`<div class="meta2">${where}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
+  const goA=a?` <a class="sm" style="font-size:12.5px;cursor:pointer;margin-left:6px" onclick="event.stopPropagation();goProj('${a.id}','${t.p||"all"}')">Go to client</a>`:"";
+  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}${t.u?` <a class="mail" title="Open the email" onclick="event.preventDefault();openTodoLink('${t.id}')">&#9993;</a>`:""}</div>${a?`<div class="meta2">${where}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
   return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
    <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
-    ${t.src?`<div class="src">${esc(t.src)}</div>`:""}
-    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div></div>
+    ${t.src||t.u?`<div class="src">${t.u?`<a class="mail" onclick="openTodoLink('${t.id}')" title="Open the email in Outlook">&#9993; ${esc(t.src||"Open email")}</a>`:esc(t.src)}</div>`:""}
+    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div></div>
    <div class="due">${late?`<div class="why" style="margin-bottom:3px">Overdue</div>`:""}<input type="date" value="${esc(t.due||"")}" onchange="setDue('${t.id}',this.value)"></div>
    <button class="x" title="Delete" onclick="delTodo('${t.id}')">&#x2715;</button></div>`;
 }
@@ -654,6 +656,7 @@ function renderTodo(){
    </div>
    <div class="addtodo">
     <input type="text" id="td-t" placeholder="Add something to do. Press Enter." onkeydown="if(event.key==='Enter')addTodo()">
+    <input type="text" id="td-u" placeholder="Email link (optional)" onkeydown="if(event.key==='Enter')addTodo()">
     <select id="td-a" onchange="fillProjSel()"><option value="">No client</option>${acctOpts}</select>
     <select id="td-p"><option value="">No project</option></select>
     <input type="date" id="td-d">
@@ -679,13 +682,21 @@ function newTodo(t,acct,p,due){
 function addTodo(){
   const el=document.getElementById("td-t"),t=el.value.trim();if(!t){el.focus();return}
   const acct=document.getElementById("td-a").value,p=document.getElementById("td-p").value,due=document.getElementById("td-d").value;
-  newTodo(t,acct,p,due);save();render();
+  const x=newTodo(t,acct,p,due),u=document.getElementById("td-u").value.trim();if(/^https:\/\//i.test(u))x.u=u;save();render();
   document.getElementById("td-a").value=acct;fillProjSel();document.getElementById("td-p").value=p;document.getElementById("td-t").focus();
 }
 function addAcctTodo(){
   const el=document.getElementById("at-t"),t=el.value.trim();if(!t){el.focus();return}
   const a=acc(),P=curProj();newTodo(t,a.id,P?P.id:"",document.getElementById("at-d").value);touch();render();
   document.getElementById("at-t").focus();
+}
+function openTodoLink(id){const t=todoById(id);if(t&&t.u)window.open(t.u,"_blank","noopener")}
+function linkTodo(id){
+  const t=todoById(id);
+  const v=prompt("Paste the link to the email.\n\nIn Outlook on the web: open the email, click the ... menu, choose View > Open in new window, then copy the address bar. Leave blank to remove the link.",t.u||"");
+  if(v===null)return;const u=v.trim();
+  if(u&&!/^https:\/\//i.test(u)){alert("That doesn't look like a link. It should start with https://");return}
+  if(u)t.u=u;else delete t.u;save();render();
 }
 function toggleTodo(id){const t=todoById(id);t.done=!t.done;if(t.done)t.doneOn=today();else delete t.doneOn;save();render()}
 function setDue(id,v){const t=todoById(id);if(v)t.due=v;else delete t.due;save();render()}
