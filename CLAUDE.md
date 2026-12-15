@@ -11,6 +11,7 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
 ## Where the data lives (do not change this without Brandon's OK)
 - All data is in `RCG Accounts Data.json` in Brandon's work OneDrive (`OneDrive - Response Computer Group, Inc > Account Tracker`).
 - The app reads and writes that file through Edge's File System Access API. It keeps a backup copy in localStorage (`rcg-account-tracker-cache`) and remembers the file handle in IndexedDB (`rcg-tracker`).
+- The file can change outside the app (Claude edits it directly). The app tracks the file's lastModified: it reloads automatically when the window regains focus, has a **Reload from file** button, and before saving it checks for an outside change and asks before overwriting.
 - **No client data ever goes in this repo.** The repo is public. `.gitignore` blocks `.json` files except the manifest. Never add sample data with real client names, prices or costs.
 - The app makes no network calls with data. Don't add any analytics, APIs or uploads.
 - Keep the data format backward compatible. Add new fields as optional; never rename or drop existing ones.
