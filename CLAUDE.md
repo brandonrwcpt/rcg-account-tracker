@@ -26,6 +26,8 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
                prep? }],   // prep = { meeting, bg, means, qs, updated }: Meeting Prep text, one point per line
   // timeline, decisions, docs and questions rows can carry an optional p: project id
   todos?: [{ id, t, added, done, doneOn?, due?, acct?, p?, pri?: "High", src?, u? }],   // Brandon's To-Do list; src = where it came from (usually an email)
+  purchases?: [{ id, item, vendor?, qty?, cost?, sell?, status, acct?, p?, quote?, orderNo?, approvedBy?, approvedOn?, ordered?, received?, billed?, notes?, u?, added }],
+     // status: Needs approval | Approved, to order | Ordered | Received | Billed to client | On hold | Cancelled. cost/sell are per-unit strings
   daily: [{ id, d, ts, type: "Task"|"Note"|"Meeting", acct, t, done, notes:[{t,ts}], carried?, logged? }] }
 ```
 Dates are `YYYY-MM-DD` strings. Account statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
@@ -36,6 +38,7 @@ Project statuses: Upcoming, Quoting, Quoted, In progress, Waiting on client, Wai
 - **All accounts**: summary strip and account list.
 - **Daily Notes**: day-by-day tasks, notes and meetings with account tags, bullet notes, carry-forward of open tasks, Send to timeline. Modeled on Brandon's OptiTask app.
 - **To-Do**: Brandon's own list. Grouped Overdue, Today, This week, Later, No date. Each item can be tied to a client and project (or left loose), has a due date, High flag, a source line, and an optional email link `u` (Outlook on the web `https://outlook.cloud.microsoft/mail/id/...` URL) that opens the thread. Shows on the Dashboard (My To-Do panel and count), on each account page (filtered by the selected project), and in Print Brief as "On Our Plate".
+- **Purchasing**: tab for Brandon's orders and licensing. Grouped by status with a "Next:" hint, vendor, quote #, order #, approvals, dates, cost, sell and margin. Inline edit form. Shows on the account page (filtered by project) and in Print Brief.
 - **Account page**: Snapshot box, Projects (tabs: All plus one per project; picking a project filters Timeline, Decisions, Documents and Open Questions and tags new entries to it), Client Notes (shared across projects), Timeline, Decisions, Documents (with OneDrive links), Open Questions, From Daily Notes.
 - **Meeting Prep**: on the account page under Projects, per project (or account-level on All). Background, What It Means, Questions?. Write the Questions? section in Brandon's voice, asked directly to whoever the meeting is with (Colin, Randy, the Hardware team, Bryan, etc., by name when it fits). Lines: "Label: text" bolds the label, "- " makes a sub-point. Own **Print meeting prep** one-pager, and included at the top of Print Brief.
 - **Print brief**: button in the Projects box. Prints a one-page Project Brief (selected project) or Account Brief (All) for meetings with Colin and Randy. Built in `#print` and shown only by `@media print`.

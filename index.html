@@ -215,6 +215,17 @@ ul.prep b{color:var(--navy)}
 .prepbox .meet{font-size:14px;color:var(--slate);font-weight:600}
 .br ul.prep{font-size:10.5pt;line-height:1.45}
 .br ul.prep li{margin:3px 0;break-inside:avoid}
+/* purchasing */
+.buy .tr{grid-template-columns:minmax(0,1.6fr) 120px 170px 100px 115px 24px;align-items:start}
+.buy .it{font-weight:600;color:var(--navy);line-height:1.35}
+.buy .sm2{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
+.buy .num{text-align:right;font-variant-numeric:tabular-nums}
+.buy select{width:100%;padding:4px 6px;font-size:13.5px}
+.bform{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;background:var(--soft);padding:14px 16px;border:1px solid var(--rule);margin:4px 0 10px}
+.bform label{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--slate);display:block}
+.bform label input,.bform label select,.bform label textarea{width:100%;margin-top:3px;text-transform:none;letter-spacing:0;font-weight:400;font-size:14.5px}
+.bform .w2{grid-column:span 2}.bform .w4{grid-column:1/-1}
+.nexta{font-size:12.5px;font-weight:700;color:var(--red);margin-top:3px}
 /* to-do */
 .todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
 .todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
@@ -408,11 +419,12 @@ function exportBackup(){
 function go(id){editNote=null;prepEdit=false;current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goProj(id,pid){projSel[id]=pid;go(id)}
 function goDash(){editNote=null;current=null;view="dash";document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function goBuy(){view="buy";current=null;buyEdit=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goTodo(){view="todo";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
@@ -427,7 +439,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -538,6 +550,8 @@ function renderAccount(a){
 
    ${acctTodos(a,s)}
 
+   ${acctBuys(a,s)}
+
    <h2>Client Notes</h2>
    <p class="hint" style="margin:-4px 0 10px">Things worth remembering about this client: who makes decisions, how they like to be contacted, their setup, quirks, history.</p>
    <div class="tbl">
@@ -605,6 +619,7 @@ function renderSearch(q){
     const check=(sec,text,d)=>{if(String(text||"").toLowerCase().includes(ql))hits.push({a,sec,text,d})};
     check("Account",a.name+" "+a.title);
     ["nextStep","contact","deal"].forEach(k=>check("Snapshot",a[k]));
+    (data.purchases||[]).filter(b=>b.acct===a.id).forEach(b=>check("Purchase",[b.item,b.vendor,b.quote,b.orderNo,b.status,b.notes].filter(Boolean).join(" / "),b.ordered||b.added));
     [a.prep,...projs(a).map(p=>p.prep)].forEach(pp=>{if(pp)check("Meeting prep",[pp.meeting,pp.bg,pp.means,pp.qs].join(" / "))});
     projs(a).forEach(p=>check("Project",p.name+": "+p.status+(p.nextStep?". "+p.nextStep:"")+(p.deal?". "+p.deal:"")));
     (a.timeline||[]).forEach(x=>check("Timeline",x.t,x.d));
@@ -627,6 +642,100 @@ function renderSearch(q){
     <div class="tr head" style="${cols}"><div>Account</div><div>Section</div><div>Entry</div></div>
     ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.todo?`goTodo()`:h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.todo?(acctName(h.todo.acct)?esc(acctName(h.todo.acct)):"My To-Do"):h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
    </div>`;
+}
+
+/* ---------- purchasing ---------- */
+const BSTAT=["Needs approval","Approved, to order","Ordered","Received","Billed to client","On hold","Cancelled"];
+const BNEXT={"Needs approval":"Get approval","Approved, to order":"Place the order, log the order #","Ordered":"Watch for delivery or license email","Received":"Tell the tech, then get it billed","On hold":"","Billed to client":"","Cancelled":""};
+let buyEdit=null, buyShow="open";
+function openBuys(){return (data.purchases||[]).filter(b=>!["Billed to client","Cancelled"].includes(b.status))}
+function buyById(id){return (data.purchases||[]).find(b=>b.id===id)}
+function num(v){const n=parseFloat(String(v||"").replace(/[$,]/g,""));return isNaN(n)?null:n}
+function lineCost(b){const c=num(b.cost);return c==null?null:c*(b.qty||1)}
+function lineSell(b){const c=num(b.sell);return c==null?null:c*(b.qty||1)}
+function money(v){return v==null?"":"$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function margin(b){const c=lineCost(b),s=lineSell(b);if(c==null||s==null||!s)return "";const m=s-c;return money(m)+" ("+Math.round(m/s*100)+"%)"}
+function buyWhere(b){const a=data.accounts.find(x=>x.id===b.acct);if(!a)return "";const pn=b.p?projName(a,b.p):"";return `<span class="tag" onclick="event.stopPropagation();goProj('${a.id}','${b.p||"all"}')">${esc(a.name)}${pn?" / "+esc(pn):""}</span>`}
+function buyRow(b){
+  if(buyEdit===b.id)return buyForm(b);
+  const nx=BNEXT[b.status];
+  const bits=[b.quote?"Quote "+esc(b.quote):"",b.orderNo?"Order "+esc(b.orderNo):"",b.approvedBy?"Approved by "+esc(b.approvedBy)+(b.approvedOn?" "+fmt(b.approvedOn):""):"",b.ordered?"Ordered "+fmt(b.ordered):"",b.received?"Received "+fmt(b.received):"",b.billed?"Billed "+fmt(b.billed):""].filter(Boolean).join(" &#160;|&#160; ");
+  return `<div class="tr"><div><div class="it">${esc(b.item)}${(b.qty||1)>1?` <span style="color:var(--slate);font-weight:600">x${b.qty}</span>`:""}</div>
+    ${bits?`<div class="sm2">${bits}</div>`:""}${b.notes?`<div class="sm2">${esc(b.notes)}</div>`:""}
+    <div class="meta2" style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0">${buyWhere(b).replace('class="tag"','class="tag" style="margin-left:0"')}${b.u?`<a class="mail" style="margin-left:8px" onclick="window.open('${esc(b.u)}','_blank','noopener')">&#9993; Email</a>`:""}<button class="link sm" style="margin-left:8px" onclick="buyEdit='${b.id}';render()">Edit</button></div>
+    ${nx?`<div class="nexta">Next: ${nx}</div>`:""}</div>
+   <div>${esc(b.vendor||"")}</div>
+   <div><select onchange="setBuyStatus('${b.id}',this.value)">${BSTAT.map(x=>`<option ${x===b.status?"selected":""}>${x}</option>`).join("")}</select></div>
+   <div class="num">${lineCost(b)!=null?money(lineCost(b)):"<span style='color:var(--muted)'>no cost yet</span>"}</div>
+   <div class="num">${lineSell(b)!=null?money(lineSell(b)):""}${margin(b)?`<div class="sm2">${margin(b)}</div>`:""}</div>
+   <button class="x" title="Delete" onclick="delBuy('${b.id}')">&#x2715;</button></div>`;
+}
+function buyForm(b){
+  const isNew=!b||!b.id;b=b||{};
+  const acctOpts=[...data.accounts].sort((x,y)=>x.name.localeCompare(y.name)).map(a=>`<option value="${a.id}" ${a.id===b.acct?"selected":""}>${esc(a.name)}</option>`).join("");
+  const a=data.accounts.find(x=>x.id===b.acct);
+  const pOpts=a?projs(a).map(p=>`<option value="${p.id}" ${p.id===b.p?"selected":""}>${esc(p.name)}</option>`).join(""):"";
+  const f=(k,l,ph,cls,type)=>`<label class="${cls||""}">${l}<input ${type?`type="${type}"`:""} id="bf-${k}" value="${esc(b[k]==null?"":b[k])}" placeholder="${ph||""}"></label>`;
+  return `<div class="bform">
+   ${f("item","Item","What you're buying","w2")}${f("vendor","Vendor","D&H, Curt / Biznuity, Amazon...")}${f("qty","Qty","1","", "number")}
+   <label>Client<select id="bf-acct" onchange="buyFormProj()"><option value="">None</option>${acctOpts}</select></label>
+   <label>Project<select id="bf-p"><option value="">None</option>${pOpts}</select></label>
+   ${f("cost","Our cost (each)","0.00")}${f("sell","Sell price (each)","0.00")}
+   ${f("quote","Vendor quote #","")}${f("orderNo","Order / invoice #","")}${f("approvedBy","Approved by","Bryan, Colin...")}${f("approvedOn","Approved on","","","date")}
+   ${f("ordered","Ordered on","","","date")}${f("received","Received on","","","date")}${f("billed","Billed on","","","date")}
+   <label>Status<select id="bf-status">${BSTAT.map(x=>`<option ${x===(b.status||"Needs approval")?"selected":""}>${x}</option>`).join("")}</select></label>
+   ${f("u","Email link","https://outlook...","w2")}${f("notes","Notes","Anything to remember","w2")}
+   <div class="w4" style="display:flex;gap:8px;justify-content:flex-end"><button onclick="buyEdit=null;render()">Cancel</button><button class="primary" onclick="saveBuy('${isNew?"":b.id}')">${isNew?"Add purchase":"Save"}</button></div>
+  </div>`;
+}
+function buyFormProj(){const a=data.accounts.find(x=>x.id===document.getElementById("bf-acct").value);document.getElementById("bf-p").innerHTML=`<option value="">None</option>`+(a?projs(a).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):"")}
+function saveBuy(id){
+  const g=k=>document.getElementById("bf-"+k).value.trim();
+  if(!g("item")){document.getElementById("bf-item").focus();return}
+  let b=id?buyById(id):{id:"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),added:today()};
+  ["item","vendor","quote","orderNo","approvedBy","approvedOn","ordered","received","billed","notes","u","cost","sell","status"].forEach(k=>{const v=g(k);if(v)b[k]=v;else delete b[k]});
+  const q=parseInt(g("qty"),10);if(q>1)b.qty=q;else delete b.qty;
+  const ac=g("acct"),p=g("p");if(ac)b.acct=ac;else delete b.acct;if(ac&&p)b.p=p;else delete b.p;
+  if(!id)(data.purchases=data.purchases||[]).push(b);
+  buyEdit=null;save();render();
+}
+function setBuyStatus(id,v){
+  const b=buyById(id),td=today();b.status=v;
+  if(v==="Approved, to order"&&!b.approvedOn)b.approvedOn=td;
+  if(v==="Ordered"&&!b.ordered)b.ordered=td;
+  if(v==="Received"&&!b.received)b.received=td;
+  if(v==="Billed to client"&&!b.billed)b.billed=td;
+  save();render();
+}
+function delBuy(id){const b=buyById(id);if(!confirm('Delete "'+b.item+'"?'))return;data.purchases=data.purchases.filter(x=>x.id!==id);save();render()}
+function renderBuy(){
+  const all=data.purchases||[], open=openBuys();
+  const list=buyShow==="open"?open:all.filter(b=>!open.includes(b));
+  const order=BSTAT;
+  const groups=order.map(s=>[s,list.filter(b=>b.status===s)]).filter(g=>g[1].length);
+  const sum=(arr,f)=>arr.reduce((t,b)=>t+(f(b)||0),0);
+  const head=`<div class="tr head"><div>Item</div><div>Vendor</div><div>Status</div><div style="text-align:right">Cost</div><div style="text-align:right">Sell / margin</div><div></div></div>`;
+  return `<div class="eyebrow">Orders and licensing</div>
+   <div class="titlerow"><h1>Purchasing</h1><div><button class="primary" onclick="buyEdit='new';render()">Add purchase</button></div></div>
+   <p class="lead">What needs approval, what to order, what's on the way, and what still needs to be billed.</p>
+   <div class="sum">
+    <div><div class="n">${open.filter(b=>b.status==="Needs approval").length}</div><div class="t">Needs approval</div></div>
+    <div><div class="n">${open.filter(b=>b.status==="Approved, to order").length}</div><div class="t">To order</div></div>
+    <div><div class="n">${open.filter(b=>b.status==="Ordered").length}</div><div class="t">On the way</div></div>
+    <div><div class="n">${open.filter(b=>b.status==="Received").length}</div><div class="t">Not billed yet</div></div>
+   </div>
+   ${buyEdit==="new"?`<h2>New purchase</h2>${buyForm(null)}`:""}
+   <div class="tfilters"><span class="seg"><a class="${buyShow==="open"?"on":""}" onclick="buyShow='open';render()">Open</a><a class="${buyShow==="done"?"on":""}" onclick="buyShow='done';render()">Billed and cancelled</a></span></div>
+   <div class="buy" style="margin-top:8px">
+    ${groups.map(([s,bs])=>`<div class="grp ${s==="Approved, to order"?"red":""}">${s} &#160;${bs.length}</div><div class="tbl" style="border-top:none;margin-top:0">${head}${bs.map(buyRow).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">Nothing here.</div>`}
+   </div>
+   ${list.length?`<div class="sm2" style="text-align:right;margin-top:10px;font-size:14px">Total cost ${money(sum(list,lineCost))} &#160;|&#160; Total sell ${money(sum(list,lineSell))}</div>`:""}`;
+}
+function acctBuys(a,s){
+  const bs=(data.purchases||[]).filter(b=>b.acct===a.id&&b.status!=="Cancelled"&&(s==="all"||b.p===s));
+  if(!bs.length)return "";
+  return `<h2>Purchasing${s!=="all"?`<span class="filt">${esc(projName(a,s))}</span>`:""} <a onclick="goBuy()">All purchasing</a></h2>
+   <div class="buy"><div class="tbl"><div class="tr head"><div>Item</div><div>Vendor</div><div>Status</div><div style="text-align:right">Cost</div><div style="text-align:right">Sell / margin</div><div></div></div>${bs.map(buyRow).join("")}</div></div>`;
 }
 
 /* ---------- to-do ---------- */
@@ -927,6 +1036,8 @@ function printBrief(){
    ${prepPrintHtml(a,P)}
 
    ${others.length?`<h2>Projects</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div>Project</div><div>Status</div><div>Next step</div><div>Due</div></div>${[...others].sort((x,y)=>pclosed(x)-pclosed(y)).map(p=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`:""}
+
+   ${(()=>{const bs=(data.purchases||[]).filter(b=>b.acct===a.id&&b.status!=="Cancelled"&&(!P||b.p===P.id));return bs.length?`<h2>Purchasing</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>Item</div><div>Vendor</div><div>Status</div><div style="text-align:right">Cost</div><div style="text-align:right">Sell</div></div>${bs.map(b=>`<div class="tr" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>${esc(b.item)}${b.qty>1?` <span style="color:var(--muted)">x${b.qty}</span>`:""}${b.quote?`<div style="font-size:9pt;color:var(--muted)">Quote ${esc(b.quote)}${b.orderNo?" | Order "+esc(b.orderNo):""}</div>`:""}</div><div>${esc(b.vendor||"")}</div><div>${esc(b.status)}</div><div style="text-align:right">${money(lineCost(b))}</div><div style="text-align:right">${money(lineSell(b))}</div></div>`).join("")}</div>`:""})()}
 
    ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
 
