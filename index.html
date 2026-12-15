@@ -202,6 +202,19 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 .br .none{font-size:10pt;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--rule)}
 
 .center{text-align:center;padding:70px 0}
+/* meeting prep */
+.prepbox{border:1.5px solid var(--navy);padding:6px 22px 14px;margin-top:10px;background:#fff}
+.prepbox .pbar{border-bottom:2px solid var(--navy)}
+.prepbox h3{font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--slate);margin:16px 0 4px}
+ul.prep{margin:0;padding-left:20px;line-height:1.5;color:var(--body)}
+ul.prep li{margin:5px 0}
+ul.prep li::marker{color:var(--slate)}
+ul.prep ul{padding-left:20px;margin:3px 0}
+ul.prep b{color:var(--navy)}
+.prepbox textarea{width:100%;font-family:inherit;font-size:14.5px;line-height:1.5}
+.prepbox .meet{font-size:14px;color:var(--slate);font-weight:600}
+.br ul.prep{font-size:10.5pt;line-height:1.45}
+.br ul.prep li{margin:3px 0;break-inside:avoid}
 /* to-do */
 .todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
 .todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
@@ -290,7 +303,7 @@ function setProj(kind,i){
   if(pid)x.p=pid;else delete x.p;
   touch();render();
 }
-function pickTab(pid){projSel[current]=pid;editNote=null;render()}
+function pickTab(pid){projSel[current]=pid;editNote=null;prepEdit=false;render()}
 function addProject(){
   const a=acc();const name=prompt("Project name. For example: Azure migration, PC refresh, Server replacement");
   if(!name||!name.trim())return;
@@ -392,7 +405,7 @@ function exportBackup(){
 }
 
 /* ---------- views ---------- */
-function go(id){editNote=null;current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function go(id){editNote=null;prepEdit=false;current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goProj(id,pid){projSel[id]=pid;go(id)}
 function goDash(){editNote=null;current=null;view="dash";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goTodo(){view="todo";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
@@ -521,6 +534,8 @@ function renderAccount(a){
    <h2>Projects</h2>
    ${renderProjects(a,s,P)}
 
+   ${renderPrep(a,s,P)}
+
    ${acctTodos(a,s)}
 
    <h2>Client Notes</h2>
@@ -590,6 +605,7 @@ function renderSearch(q){
     const check=(sec,text,d)=>{if(String(text||"").toLowerCase().includes(ql))hits.push({a,sec,text,d})};
     check("Account",a.name+" "+a.title);
     ["nextStep","contact","deal"].forEach(k=>check("Snapshot",a[k]));
+    [a.prep,...projs(a).map(p=>p.prep)].forEach(pp=>{if(pp)check("Meeting prep",[pp.meeting,pp.bg,pp.means,pp.qs].join(" / "))});
     projs(a).forEach(p=>check("Project",p.name+": "+p.status+(p.nextStep?". "+p.nextStep:"")+(p.deal?". "+p.deal:"")));
     (a.timeline||[]).forEach(x=>check("Timeline",x.t,x.d));
     (a.decisions||[]).forEach(x=>check("Decision",x.t+(x.w?" ("+x.w+")":""),x.d));
@@ -805,6 +821,82 @@ function logToAccount(id){
   a.updated=today();e.logged=true;save();render();
 }
 
+/* ---------- meeting prep ---------- */
+let prepEdit=false;
+const PREP_PARTS=[["bg","Background"],["means","What It Means"],["qs","Questions to Bring"]];
+function prepOf(a,P){return (P?P.prep:a.prep)||null}
+function hasPrep(p){return p&&PREP_PARTS.some(([k])=>(p[k]||"").trim())}
+function prepLine(l){
+  const m=l.match(/^([^:]{2,48}):\s+(.*)$/);
+  return m&&!/^https?$/i.test(m[1])?`<b>${esc(m[1])}:</b> ${esc(m[2])}`:esc(l);
+}
+function prepList(text){
+  const lines=String(text||"").split("\n").filter(l=>l.trim());
+  if(!lines.length)return "";
+  let html="<ul class='prep'>",open=false;
+  lines.forEach(l=>{
+    const sub=/^(\s{2,}|\t|-\s)/.test(l), t=l.replace(/^\s*-?\s*/,"").replace(/^[•*]\s*/,"");
+    if(sub){if(!open){html+="<ul>";open=true}html+=`<li>${prepLine(t)}</li>`}
+    else{if(open){html+="</ul>";open=false}html+=(html.endsWith("<ul class='prep'>")?"":"</li>")+`<li>${prepLine(t)}`}
+  });
+  if(open)html+="</ul>";
+  return html+"</li></ul>";
+}
+function renderPrep(a,s,P){
+  const p=prepOf(a,P)||{}, scope=P?"this project":"this client";
+  if(prepEdit)return `<h2>Meeting Prep${P?`<span class="filt">${esc(P.name)}</span>`:""}</h2>
+   <div class="prepbox"><div class="pbar"><div class="lbl">Editing</div><div style="display:flex;gap:6px"><button onclick="prepEdit=false;render()">Cancel</button><button class="primary" onclick="savePrep()">Save</button></div></div>
+    <h3>Meeting</h3><input type="text" id="pp-meeting" value="${esc(p.meeting||"")}" placeholder="Which meeting, for example: Hardware meeting 12/16">
+    ${PREP_PARTS.map(([k,l])=>`<h3>${l}</h3><textarea id="pp-${k}" rows="${k==="qs"?4:6}" placeholder="One point per line. Start a line with a label and a colon to bold it, like: 2023 site survey: Pat visited... Start a line with a dash to make it a sub-point.">${esc(p[k]||"")}</textarea>`).join("")}
+    <div class="hint">One point per line. "Label: text" bolds the label. Start a line with "- " for a sub-point under the line above.</div>
+   </div>`;
+  if(!hasPrep(p))return `<h2>Meeting Prep${P?`<span class="filt">${esc(P.name)}</span>`:""}</h2>
+   <div class="empty" style="border-top:2px solid var(--navy)">No prep notes for ${scope} yet. <button class="link" onclick="prepEdit=true;render()">Add meeting prep</button></div>`;
+  return `<h2>Meeting Prep${P?`<span class="filt">${esc(P.name)}</span>`:""}</h2>
+   <div class="prepbox"><div class="pbar"><div class="lbl">${p.meeting?`<span class="meet" style="letter-spacing:0;text-transform:none">${esc(p.meeting)}</span>`:"Talking points"}${p.updated?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)">updated ${fmt(p.updated)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="prepEdit=true;render()">Edit</button><button class="link danger" onclick="clearPrep()">Clear</button><button class="primary" onclick="printPrep()">Print meeting prep</button></div></div>
+    ${PREP_PARTS.filter(([k])=>(p[k]||"").trim()).map(([k,l])=>`<h3>${l}</h3>${prepList(p[k])}`).join("")}
+   </div>`;
+}
+function savePrep(){
+  const a=acc(),P=curProj(),p={};
+  p.meeting=document.getElementById("pp-meeting").value.trim();
+  PREP_PARTS.forEach(([k])=>{p[k]=document.getElementById("pp-"+k).value.replace(/\s+$/,"")});
+  p.updated=today();
+  if(P)P.prep=p;else a.prep=p;
+  prepEdit=false;touch();render();
+}
+function clearPrep(){
+  if(!confirm("Clear the meeting prep notes?"))return;
+  const a=acc(),P=curProj();if(P)delete P.prep;else delete a.prep;touch();render();
+}
+function prepPrintHtml(a,P){
+  const p=prepOf(a,P);if(!hasPrep(p))return "";
+  return `${p.meeting?`<div class="sub" style="margin-top:2px"><b style="color:var(--navy)">For:</b> ${esc(p.meeting)}</div>`:""}${PREP_PARTS.filter(([k])=>(p[k]||"").trim()).map(([k,l])=>`<h2>${l}</h2>${prepList(p[k])}`).join("")}`;
+}
+function printPrep(){
+  const a=acc();if(!a)return;
+  const s=sel(a),P=s==="all"?null:projOf(a,s),td=today();
+  const status=P?P.status:a.status, step=P?P.nextStep:a.nextStep, due=P?P.nextDate:a.nextDate;
+  doPrint(`<div class="br">
+   <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc."><div class="lbl">Meeting Prep</div></div>
+   <div class="eyebrow">${esc(a.name)}</div>
+   <h1>${P?esc(P.name):esc(a.title)||"Account overview"}</h1>
+   <div class="sub">Prepared by Brandon Willey, ${longDate(td)} &#160;|&#160; ${st(status)}${step?` &#160;|&#160; Next: ${esc(step)}${due?" ("+fmt(due)+")":""}`:""}</div>
+   ${a.contact?`<div class="sub"><b style="color:var(--navy)">Contact:</b> ${esc(a.contact)}</div>`:""}
+   ${prepPrintHtml(a,P)}
+   <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+  </div>`);
+}
+function doPrint(html){
+  const box=document.getElementById("print");box.innerHTML=html;
+  document.body.classList.add("printing");
+  const done=()=>{document.body.classList.remove("printing");box.innerHTML="";window.removeEventListener("afterprint",done)};
+  window.addEventListener("afterprint",done);
+  const img=box.querySelector("img");
+  const go=()=>setTimeout(()=>window.print(),50);
+  if(img&&!img.complete){img.onload=go;img.onerror=go}else go();
+}
+
 /* ---------- print brief ---------- */
 function printBrief(){
   const a=acc();if(!a)return;
@@ -832,6 +924,8 @@ function printBrief(){
     ${kv("Last activity",touched?longDate(touched):"")}
    </div></div>
 
+   ${prepPrintHtml(a,P)}
+
    ${others.length?`<h2>Projects</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div>Project</div><div>Status</div><div>Next step</div><div>Due</div></div>${[...others].sort((x,y)=>pclosed(x)-pclosed(y)).map(p=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`:""}
 
    ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
@@ -849,13 +943,7 @@ function printBrief(){
 
    <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
   </div>`;
-  const box=document.getElementById("print");box.innerHTML=html;
-  document.body.classList.add("printing");
-  const done=()=>{document.body.classList.remove("printing");box.innerHTML="";window.removeEventListener("afterprint",done)};
-  window.addEventListener("afterprint",done);
-  const img=box.querySelector("img");
-  const go=()=>setTimeout(()=>window.print(),50);
-  if(img&&!img.complete){img.onload=go;img.onerror=go}else go();
+  doPrint(html);
 }
 
 /* ---------- edits ---------- */
