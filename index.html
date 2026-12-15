@@ -202,6 +202,25 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 .br .none{font-size:10pt;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--rule)}
 
 .center{text-align:center;padding:70px 0}
+/* to-do */
+.todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
+.todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
+.todo .tt{font-weight:600;color:var(--navy);line-height:1.4}
+.todo .src{font-size:13px;color:var(--muted);margin-top:2px}
+.todo .meta2{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 0;align-items:center}
+.todo .meta2 .tag:first-child{margin-left:0}
+.todo input[type=checkbox]{margin-top:4px}
+.todo .due{text-align:right}
+.todo .due input{width:140px;padding:3px 6px;font-size:13.5px}
+.todo .tag.ghost{border-style:dashed;color:#9AA5B1}
+.grp{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--slate);padding:14px 0 6px;border-bottom:1px solid var(--rule)}
+.grp.red{color:var(--red)}
+.hi{display:inline-block;width:8px;height:8px;background:var(--red);transform:rotate(45deg);margin-right:8px;vertical-align:2px}
+.tfilters{display:flex;gap:8px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.tfilters .seg{display:inline-flex;border:1px solid var(--navy)}
+.tfilters .seg a{padding:6px 14px;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer}
+.tfilters .seg a.on{background:var(--navy);color:#fff}
+.addtodo{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px 150px auto;gap:8px;margin-top:16px}
 .center p{max-width:520px;margin:12px auto 24px;color:var(--body);line-height:1.55}
 </style>
 </head>
@@ -374,10 +393,11 @@ function exportBackup(){
 function go(id){editNote=null;current=id;view=id?"account":"home";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goProj(id,pid){projSel[id]=pid;go(id)}
 function goDash(){editNote=null;current=null;view="dash";document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function goTodo(){view="todo";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
@@ -392,7 +412,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -421,7 +441,7 @@ function renderDash(){
     <div><div class="n">${open.length}</div><div class="t">Open accounts</div></div>
     <div><div class="n">${open.filter(a=>a.status==="Waiting on us").length}</div><div class="t">Waiting on us</div></div>
     <div><div class="n">${attention.length}</div><div class="t">Need attention</div></div>
-    <div><div class="n">${tasks.length}</div><div class="t">Open tasks</div></div>
+    <div style="cursor:pointer" onclick="goTodo()"><div class="n">${openTodos().length}</div><div class="t">To-do${openTodos().filter(t=>t.due&&t.due<td).length?` <span class="why">${openTodos().filter(t=>t.due&&t.due<td).length} late</span>`:""}</div></div>
     <div><div class="n">${qs.length}</div><div class="t">Open questions</div></div>
    </div>
    <div class="dgrid">
@@ -436,6 +456,9 @@ function renderDash(){
      <div class="tbl">${recent.slice(0,8).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}</div>
     </div>
     <div>
+     <h2>My To-Do <a onclick="goTodo()">See all</a></h2>
+     <div class="tbl todo">${sortTodos(openTodos()).slice(0,8).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${openTodos().length>8?`<div class="empty">+${openTodos().length-8} more on the To-Do list</div>`:""}</div>
+
      <h2>Open Tasks <a onclick="goDaily(today())">Daily Notes</a></h2>
      <div class="tbl">${tasks.slice(0,10).map(e=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 60px"><label class="q"><input type="checkbox" onchange="toggleDaily('${e.id}')"><span>${esc(e.t)}${acctName(e.acct)?`<span class="tag" onclick="event.preventDefault();event.stopPropagation();go('${e.acct}')">${esc(acctName(e.acct))}</span>`:""}</span></label><div class="d" style="text-align:right;font-size:13px">${e.d<td?`<span class="why">${fmt(e.d)}</span>`:"Today"}</div></div>`).join("")||`<div class="empty">No open tasks.</div>`}${tasks.length>10?`<div class="empty">+${tasks.length-10} more in Daily Notes</div>`:""}</div>
 
@@ -495,6 +518,8 @@ function renderAccount(a){
 
    <h2>Projects</h2>
    ${renderProjects(a,s,P)}
+
+   ${acctTodos(a,s)}
 
    <h2>Client Notes</h2>
    <p class="hint" style="margin:-4px 0 10px">Things worth remembering about this client: who makes decisions, how they like to be contacted, their setup, quirks, history.</p>
@@ -570,6 +595,10 @@ function renderSearch(q){
     (a.questions||[]).forEach(x=>check("Question",x.t));
     (a.notes||[]).forEach(x=>check("Client note",x.t,x.d));
   }
+  for(const t of (data.todos||[])){
+    const txt=t.t+(t.src?" / "+t.src:"");
+    if(txt.toLowerCase().includes(ql))hits.push({todo:t,sec:"To-Do"+(t.done?" (done)":""),text:txt,d:t.due||t.added});
+  }
   for(const e of (data.daily||[])){
     const txt=e.t+((e.notes||[]).length?" / "+e.notes.map(n=>n.t).join(" / "):"");
     if(txt.toLowerCase().includes(ql))hits.push({daily:e,sec:"Daily "+e.type,text:txt,d:e.d});
@@ -578,8 +607,109 @@ function renderSearch(q){
   return `<div class="eyebrow">Search</div><h1>${hits.length} result${hits.length===1?"":"s"} for "${esc(q)}"</h1>
    <div class="tbl click" style="margin-top:22px">
     <div class="tr head" style="${cols}"><div>Account</div><div>Section</div><div>Entry</div></div>
-    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
+    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.todo?`goTodo()`:h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.todo?(acctName(h.todo.acct)?esc(acctName(h.todo.acct)):"My To-Do"):h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
    </div>`;
+}
+
+/* ---------- to-do ---------- */
+let todoShow="open", todoAcct="";
+function openTodos(){return (data.todos||[]).filter(t=>!t.done)}
+function todoById(id){return (data.todos||[]).find(t=>t.id===id)}
+function sortTodos(list){return [...list].sort((a,b)=>(b.pri==="High")-(a.pri==="High")||(a.due||"9999").localeCompare(b.due||"9999")||(a.added||"").localeCompare(b.added||""))}
+function todoRow(t,compact){
+  const a=data.accounts.find(x=>x.id===t.acct), pn=a&&t.p?projName(a,t.p):"", td=today();
+  const late=!t.done&&t.due&&t.due<td;
+  const where=a?`<span class="tag" title="Change client or project" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">${esc(a.name)}${pn?" / "+esc(pn):""}</span>`
+    :`<span class="tag ghost" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">+ Client / project</span>`;
+  const goA=a?` <a class="sm" style="font-size:12.5px;cursor:pointer;margin-left:6px" onclick="event.stopPropagation();goProj('${a.id}','${t.p||"all"}')">Open</a>`:"";
+  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}</div>${a?`<div class="meta2">${where}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
+  return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
+   <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
+    ${t.src?`<div class="src">${esc(t.src)}</div>`:""}
+    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div></div>
+   <div class="due">${late?`<div class="why" style="margin-bottom:3px">Overdue</div>`:""}<input type="date" value="${esc(t.due||"")}" onchange="setDue('${t.id}',this.value)"></div>
+   <button class="x" title="Delete" onclick="delTodo('${t.id}')">&#x2715;</button></div>`;
+}
+function renderTodo(){
+  const td=today(), wk=shiftDay(td,7), all=data.todos||[];
+  let list=all.filter(t=>todoShow==="open"?!t.done:t.done);
+  if(todoAcct)list=list.filter(t=>todoAcct==="none"?!t.acct:t.acct===todoAcct);
+  const open=openTodos();
+  const groups=todoShow==="open"?[
+    ["Overdue",list.filter(t=>t.due&&t.due<td),"red"],
+    ["Today",list.filter(t=>t.due===td)],
+    ["This week",list.filter(t=>t.due>td&&t.due<=wk)],
+    ["Later",list.filter(t=>t.due>wk)],
+    ["No date",list.filter(t=>!t.due)]]
+    :[["Done",[...list].sort((a,b)=>(b.doneOn||"").localeCompare(a.doneOn||""))]];
+  const acctOpts=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  return `<div class="eyebrow">Brandon's list</div>
+   <div class="titlerow"><h1>My To-Do</h1><div></div></div>
+   <p class="lead">Everything on your plate. Tie items to a client and project when it helps, or leave them loose.</p>
+   <div class="sum">
+    <div><div class="n">${open.length}</div><div class="t">Open</div></div>
+    <div><div class="n">${open.filter(t=>t.due&&t.due<td).length}</div><div class="t">Overdue</div></div>
+    <div><div class="n">${open.filter(t=>t.due&&t.due>=td&&t.due<=wk).length}</div><div class="t">Due this week</div></div>
+    <div><div class="n">${all.filter(t=>t.done&&t.doneOn&&t.doneOn>=shiftDay(td,-7)).length}</div><div class="t">Done last 7 days</div></div>
+   </div>
+   <div class="addtodo">
+    <input type="text" id="td-t" placeholder="Add something to do. Press Enter." onkeydown="if(event.key==='Enter')addTodo()">
+    <select id="td-a" onchange="fillProjSel()"><option value="">No client</option>${acctOpts}</select>
+    <select id="td-p"><option value="">No project</option></select>
+    <input type="date" id="td-d">
+    <button class="primary" onclick="addTodo()">Add</button>
+   </div>
+   <div class="tfilters">
+    <span class="seg"><a class="${todoShow==="open"?"on":""}" onclick="todoShow='open';render()">Open</a><a class="${todoShow==="done"?"on":""}" onclick="todoShow='done';render()">Done</a></span>
+    <select style="width:auto" onchange="todoAcct=this.value;render()"><option value="">All clients</option><option value="none" ${todoAcct==="none"?"selected":""}>Not assigned</option>${[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}" ${todoAcct===a.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select>
+   </div>
+   <div class="todo" style="margin-top:8px">
+    ${groups.filter(g=>g[1].length).map(g=>`<div class="grp ${g[2]||""}">${g[0]} &#160;${g[1].length}</div><div class="tbl" style="border-top:none;margin-top:0">${(todoShow==="open"?sortTodos(g[1]):g[1]).map(t=>todoRow(t)).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">${todoShow==="open"?"Nothing open. Add something above.":"Nothing done yet."}</div>`}
+   </div>`;
+}
+function fillProjSel(){
+  const a=data.accounts.find(x=>x.id===document.getElementById("td-a").value);
+  document.getElementById("td-p").innerHTML=`<option value="">No project</option>`+(a?projs(a).filter(p=>!pclosed(p)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):"");
+}
+function newTodo(t,acct,p,due){
+  const x={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t,added:today(),done:false};
+  if(acct)x.acct=acct;if(p)x.p=p;if(due)x.due=due;
+  (data.todos=data.todos||[]).push(x);return x;
+}
+function addTodo(){
+  const el=document.getElementById("td-t"),t=el.value.trim();if(!t){el.focus();return}
+  const acct=document.getElementById("td-a").value,p=document.getElementById("td-p").value,due=document.getElementById("td-d").value;
+  newTodo(t,acct,p,due);save();render();
+  document.getElementById("td-a").value=acct;fillProjSel();document.getElementById("td-p").value=p;document.getElementById("td-t").focus();
+}
+function addAcctTodo(){
+  const el=document.getElementById("at-t"),t=el.value.trim();if(!t){el.focus();return}
+  const a=acc(),P=curProj();newTodo(t,a.id,P?P.id:"",document.getElementById("at-d").value);touch();render();
+  document.getElementById("at-t").focus();
+}
+function toggleTodo(id){const t=todoById(id);t.done=!t.done;if(t.done)t.doneOn=today();else delete t.doneOn;save();render()}
+function setDue(id,v){const t=todoById(id);if(v)t.due=v;else delete t.due;save();render()}
+function setPri(id){const t=todoById(id);if(t.pri==="High")delete t.pri;else t.pri="High";save();render()}
+function editTodo(id){const t=todoById(id);const v=prompt("Edit to-do",t.t);if(v===null||!v.trim())return;t.t=v.trim();save();render()}
+function delTodo(id){const t=todoById(id);if(!confirm('Delete "'+t.t+'"?'))return;data.todos=data.todos.filter(x=>x.id!==id);save();render()}
+function assignTodo(id){
+  const t=todoById(id), list=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name));
+  const cur=list.findIndex(a=>a.id===t.acct);
+  const pick=prompt("Which client?\n\n"+list.map((a,i)=>(i+1)+". "+a.name).join("\n")+"\n\nType the number, or leave blank for none.",cur>=0?String(cur+1):"");
+  if(pick===null)return;
+  if(!pick.trim()){delete t.acct;delete t.p;save();render();return}
+  const n=parseInt(pick,10);if(!(n>=1&&n<=list.length)){alert("Pick a number from the list.");return}
+  const a=list[n-1];
+  if(t.acct!==a.id)delete t.p;
+  t.acct=a.id;
+  if(projs(a).length){const pid=pickProj(a,"Which "+a.name+" project?",t.p);if(pid)t.p=pid;else if(pid==="")delete t.p}
+  save();render();
+}
+function acctTodos(a,s){
+  const list=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(s==="all"||t.p===s)));
+  return `<h2>My To-Do${s!=="all"?`<span class="filt">${esc(projName(a,s))}</span>`:""} <a onclick="goTodo()">Full list</a></h2>
+   <div class="tbl todo">${list.map(t=>todoRow(t)).join("")||`<div class="empty">Nothing on your list for this ${s==="all"?"client":"project"}.</div>`}</div>
+   <div class="add"><input type="text" id="at-t" placeholder="Something you need to do here" onkeydown="if(event.key==='Enter')addAcctTodo()"><input type="date" id="at-d" style="flex:0 0 170px"><button onclick="addAcctTodo()">Add</button></div>`;
 }
 
 /* ---------- daily notes ---------- */
@@ -692,6 +822,8 @@ function printBrief(){
    </div></div>
 
    ${others.length?`<h2>Projects</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div>Project</div><div>Status</div><div>Next step</div><div>Due</div></div>${[...others].sort((x,y)=>pclosed(x)-pclosed(y)).map(p=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 130px minmax(0,1.4fr) 70px"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`:""}
+
+   ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
 
    <h2>Open Questions and Blockers</h2>
    ${qOpen.length?`<div class="tbl">${qOpen.map(x=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr)"><div style="color:var(--slate)">&#9633;</div><div>${esc(x.t)}${tagged(x)}</div></div>`).join("")}</div>`:`<div class="none">Nothing open.</div>`}
