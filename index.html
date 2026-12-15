@@ -226,6 +226,8 @@ ul.prep b{color:var(--navy)}
 .bform label input,.bform label select,.bform label textarea{width:100%;margin-top:3px;text-transform:none;letter-spacing:0;font-weight:400;font-size:14.5px}
 .bform .w2{grid-column:span 2}.bform .w4{grid-column:1/-1}
 .nexta{font-size:12.5px;font-weight:700;color:var(--red);margin-top:3px}
+#toast{display:none;position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;font-size:15px;z-index:99;max-width:560px}
+@media print{#toast{display:none!important}}
 /* to-do */
 .todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
 .todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
@@ -962,7 +964,7 @@ function renderPrep(a,s,P){
   if(!hasPrep(p))return `<h2>Meeting Prep${P?`<span class="filt">${esc(P.name)}</span>`:""}</h2>
    <div class="empty" style="border-top:2px solid var(--navy)">No prep notes for ${scope} yet. <button class="link" onclick="prepEdit=true;render()">Add meeting prep</button></div>`;
   return `<h2>Meeting Prep${P?`<span class="filt">${esc(P.name)}</span>`:""}</h2>
-   <div class="prepbox"><div class="pbar"><div class="lbl">${p.meeting?`<span class="meet" style="letter-spacing:0;text-transform:none">${esc(p.meeting)}</span>`:"Talking points"}${p.updated?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)">updated ${fmt(p.updated)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="prepEdit=true;render()">Edit</button><button class="link danger" onclick="clearPrep()">Clear</button><button class="primary" onclick="printPrep()">Print meeting prep</button></div></div>
+   <div class="prepbox"><div class="pbar"><div class="lbl">${p.meeting?`<span class="meet" style="letter-spacing:0;text-transform:none">${esc(p.meeting)}</span>`:"Talking points"}${p.updated?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)">updated ${fmt(p.updated)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="prepEdit=true;render()">Edit</button><button class="link danger" onclick="clearPrep()">Clear</button><button onclick="printPrep(true)" title="Opens the print window named for this client. Pick Save as PDF as the printer.">Save as PDF</button><button class="primary" onclick="printPrep()">Print meeting prep</button></div></div>
     ${PREP_PARTS.filter(([k])=>(p[k]||"").trim()).map(([k,l])=>`<h3>${l}</h3>${prepList(p[k])}`).join("")}
    </div>`;
 }
@@ -982,7 +984,7 @@ function prepPrintHtml(a,P){
   const p=prepOf(a,P);if(!hasPrep(p))return "";
   return `${p.meeting?`<div class="sub" style="margin-top:2px"><b style="color:var(--navy)">For:</b> ${esc(p.meeting)}</div>`:""}${PREP_PARTS.filter(([k])=>(p[k]||"").trim()).map(([k,l])=>`<h2>${l}</h2>${prepList(p[k])}`).join("")}`;
 }
-function printPrep(){
+function printPrep(pdf){
   const a=acc();if(!a)return;
   const s=sel(a),P=s==="all"?null:projOf(a,s),td=today();
   const status=P?P.status:a.status, step=P?P.nextStep:a.nextStep, due=P?P.nextDate:a.nextDate;
@@ -994,12 +996,15 @@ function printPrep(){
    ${a.contact?`<div class="sub"><b style="color:var(--navy)">Contact:</b> ${esc(a.contact)}</div>`:""}
    ${prepPrintHtml(a,P)}
    <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
-  </div>`);
+  </div>`,fileName(a,P,"Meeting Prep"),pdf);
 }
-function doPrint(html){
+function fileName(a,P,kind){return [a.name,P?P.name:"",kind,today()].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|&#']/g,"").replace(/\s+/g," ")}
+function doPrint(html,title,pdf){
+  const old=document.title;if(title)document.title=title;
+  if(pdf)toast("In the print window, set Printer to <b>Save as PDF</b>. Edge remembers it next time.");
   const box=document.getElementById("print");box.innerHTML=html;
   document.body.classList.add("printing");
-  const done=()=>{document.body.classList.remove("printing");box.innerHTML="";window.removeEventListener("afterprint",done)};
+  const done=()=>{document.body.classList.remove("printing");box.innerHTML="";document.title=old;window.removeEventListener("afterprint",done)};
   window.addEventListener("afterprint",done);
   const img=box.querySelector("img");
   const go=()=>setTimeout(()=>window.print(),50);
@@ -1054,7 +1059,11 @@ function printBrief(){
 
    <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
   </div>`;
-  doPrint(html);
+  doPrint(html,fileName(a,P,P?"Project Brief":"Account Brief"));
+}
+function toast(msg){
+  let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";document.body.appendChild(t)}
+  t.innerHTML=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",6000);
 }
 
 /* ---------- edits ---------- */
