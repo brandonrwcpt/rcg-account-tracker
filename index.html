@@ -823,7 +823,7 @@ function logToAccount(id){
 
 /* ---------- meeting prep ---------- */
 let prepEdit=false;
-const PREP_PARTS=[["bg","Background"],["means","What It Means"],["qs","Questions to Bring"]];
+const PREP_PARTS=[["bg","Background"],["means","What It Means"],["qs","Questions?"]];
 function prepOf(a,P){return (P?P.prep:a.prep)||null}
 function hasPrep(p){return p&&PREP_PARTS.some(([k])=>(p[k]||"").trim())}
 function prepLine(l){
