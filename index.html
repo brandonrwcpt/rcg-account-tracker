@@ -226,6 +226,16 @@ ul.prep b{color:var(--navy)}
 .br ul.prep li{margin:3px 0;break-inside:avoid}
 /* purchasing */
 .buy .tr{grid-template-columns:minmax(0,1.6fr) 120px 170px 100px 115px 24px;align-items:start}
+.msp .tr{align-items:center}
+.msp .num{text-align:right;font-variant-numeric:tabular-nums}
+.msp .cur{background:#FFF6CC}
+.msp .head .cur{background:#FFE98A;color:var(--navy)}
+.msp input.pn{width:100%;text-align:right;padding:4px 6px}
+.msp input.qty{width:70px;text-align:right;padding:4px 6px}
+.msp .tot{font-weight:700;color:var(--navy)}
+.mspfoot{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6}
+.mspplan{border:1.5px solid var(--navy);padding:10px 16px;margin-top:14px}
+.mspplan .lbl{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--slate)}
 .buy .it{font-weight:600;color:var(--navy);line-height:1.35}
 .buy .sm2{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
 .buy .num{text-align:right;font-variant-numeric:tabular-nums}
@@ -431,15 +441,17 @@ function go(id){editNote=null;prepEdit=false;current=id;view=id?"account":"home"
 function goProj(id,pid){projSel[id]=pid;go(id)}
 function goDash(){editNote=null;current=null;view="dash";document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goBuy(){view="buy";current=null;buyEdit=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function goMsp(){view="msp";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goTodo(){view="todo";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
 function render(){
+  if(view==="msp")setTimeout(()=>{if(view==="msp")mspTot()},0);
   const app=document.getElementById("app");
   if(pendingHandle&&!fileHandle){
     app.innerHTML=`<div class="center"><div class="eyebrow">Welcome back</div><h1>Reconnect to your data file</h1>
@@ -450,7 +462,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -554,6 +566,8 @@ function renderAccount(a){
     <div class="tr"><div class="k">Files</div><div style="display:flex;gap:8px"><input value="${esc(a.filesLink)}" onchange="setF('filesLink',this.value)" placeholder="Paste the OneDrive or SharePoint folder link">${a.filesLink?`<button onclick="openFiles()">Open folder</button>`:""}</div></div>
    </div></div>
 
+   ${mspPlanBox(a)}
+
    <h2>Projects</h2>
    ${renderProjects(a,s,P)}
 
@@ -631,6 +645,7 @@ function renderSearch(q){
   for(const a of data.accounts){
     const check=(sec,text,d)=>{if(String(text||"").toLowerCase().includes(ql))hits.push({a,sec,text,d})};
     check("Account",a.name+" "+a.title);
+    {const pl=mspPlan(a.id);if(pl)check("MSP plan",mspPlanText(pl)+(pl.note?" / "+pl.note:""),pl.d)}
     ["nextStep","contact","deal"].forEach(k=>check("Snapshot",a[k]));
     (data.purchases||[]).filter(b=>b.acct===a.id).forEach(b=>check("Purchase",[b.item,b.vendor,b.quote,b.orderNo,b.status,b.notes].filter(Boolean).join(" / "),b.ordered||b.added));
     [a.prep,...projs(a).map(p=>p.prep)].forEach(pp=>{if(pp)check("Meeting prep",[pp.meeting,pp.bg,pp.means,pp.qs].join(" / "))});
@@ -1102,6 +1117,77 @@ function goLink(l){if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navig
 function openLink(i){goLink(acc().docs[i].u)}
 function editLink(i){const d=acc().docs[i];const u=prompt("Paste the OneDrive link for "+d.t+" (leave blank to remove)",d.u||"");if(u===null)return;if(u.trim())d.u=u.trim();else delete d.u;touch();render()}
 function openFiles(){goLink(acc().filesLink)}
+
+/* ---------- MSP pricing ---------- */
+let mspEdit=false, mspCalc={}, mspCalcAcct="";
+function msp(){
+  if(!data.msp)data.msp={periods:[],current:0,rows:[],notes:[],included:""};
+  const m=data.msp;m.rows=m.rows||[];m.periods=m.periods||[];m.notes=m.notes||[];m.clients=m.clients||[];
+  return m;
+}
+function mspPrice(r,ci){const m=msp();const i=ci==null?m.current:ci;return num((r.prices||[])[i])}
+function mspPlan(id){return (data.msp&&data.msp.clients||[]).find(c=>c.acct===id)}
+function mspPlanMonthly(pl){
+  if(pl.override!=null&&pl.override!=="")return num(pl.override);
+  const m=msp();return Object.entries(pl.items||{}).reduce((t,[rid,q])=>{const r=m.rows.find(x=>x.id===rid);return t+(r?(mspPrice(r)||0)*q:0)},0);
+}
+function mspPlanText(pl){const m=msp();return Object.entries(pl.items||{}).filter(([,q])=>q>0).map(([rid,q])=>{const r=m.rows.find(x=>x.id===rid);return r?q+" x "+r.desc:""}).filter(Boolean).join(", ")}
+function mspPlanBox(a){
+  const pl=mspPlan(a.id);if(!pl)return"";
+  const mo=mspPlanMonthly(pl);
+  return `<div class="mspplan"><div class="lbl">MSP plan${pl.status?" &#160;|&#160; "+esc(pl.status):""}</div>
+   <div style="margin-top:4px"><span class="tot">${money(mo)}/mo</span> &#160;<span style="color:var(--muted)">(${money(mo*12)}/yr)</span> &#160; ${esc(mspPlanText(pl))}</div>
+   ${pl.note?`<div class="hint" style="margin-top:4px">${esc(pl.note)}</div>`:""}
+   <div style="margin-top:6px"><button class="link" onclick="mspLoad('${a.id}')">Open in calculator</button></div></div>`;
+}
+function renderMsp(){
+  const m=msp(), ci=m.current, P=m.periods;
+  const pc=P.length, cols=`grid-template-columns:minmax(0,1fr) ${P.map(()=>"110px").join(" ")} ${mspEdit?"24px":""}`;
+  const head=`<div class="tr head" style="${cols}"><div>Description</div>${P.map((p,i)=>`<div class="num ${i===ci?"cur":""}" ${mspEdit?`style="cursor:pointer" title="Make this the current price list" onclick="msp().current=${i};touch();render()"`:""}>${esc(p)}</div>`).join("")}${mspEdit?"<div></div>":""}</div>`;
+  const rows=m.rows.map((r,ri)=>`<div class="tr" style="${cols}">
+     ${mspEdit?`<input value="${esc(r.desc)}" onchange="msp().rows[${ri}].desc=this.value;touch()">`:`<div class="k">${esc(r.desc)}${r.mark?" "+esc(r.mark):""}</div>`}
+     ${P.map((p,i)=>mspEdit?`<input class="pn" value="${esc((r.prices||[])[i]??"")}" onchange="mspSet(${ri},${i},this.value)">`:`<div class="num ${i===ci?"cur":""}">${mspPrice(r,i)==null?"":money(mspPrice(r,i)).replace(".00","")}</div>`).join("")}
+     ${mspEdit?`<button class="x" title="Delete line" onclick="if(confirm('Delete this line?')){msp().rows.splice(${ri},1);touch();render()}">&#x2715;</button>`:""}</div>`).join("");
+  // calculator
+  const calcRows=m.rows.map(r=>{const q=mspCalc[r.id]||0,pr=mspPrice(r)||0;return `<div class="tr" style="grid-template-columns:minmax(0,1fr) 90px 90px 110px"><div>${esc(r.desc)}</div><div class="num">${money(pr).replace(".00","")}</div><div class="num"><input class="qty" type="number" min="0" value="${q||""}" placeholder="0" oninput="mspCalc['${r.id}']=Math.max(0,parseInt(this.value)||0);mspTot()"></div><div class="num" id="mc-${r.id}">${q?money(q*pr):""}</div></div>`}).join("");
+  const accts=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name));
+  const plans=m.clients.map(pl=>({pl,a:data.accounts.find(x=>x.id===pl.acct)})).filter(x=>x.a);
+  return `<div class="eyebrow">Managed Services</div>
+   <div class="titlerow"><h1>MSP Pricing</h1><div>${mspEdit?`<button onclick="mspAddRow()">Add line</button><button onclick="mspAddPeriod()">New price list</button><button class="primary" onclick="mspEdit=false;render()">Done</button>`:`<button onclick="mspEdit=true;render()">Edit prices</button>`}</div></div>
+   <p class="lead">Monthly price per device. The highlighted column is the current price list${P[ci]?" ("+esc(P[ci])+")":""} and is what the calculator and client plans use.</p>
+   <div class="tbl msp" style="margin-top:18px">${head}${rows||`<div class="empty">No price lines yet. Click Edit prices, then Add line.</div>`}</div>
+   ${mspEdit?`<h2>Footnotes</h2><textarea rows="3" onchange="msp().notes=this.value.split('\n').map(x=>x.trim()).filter(Boolean);touch()">${esc(m.notes.join("\n"))}</textarea><h2>What's included</h2><textarea rows="6" onchange="msp().included=this.value;touch()">${esc(m.included||"")}</textarea><div class="hint">Click a column header to make it the current price list.</div>`
+     :`${m.notes.length?`<div class="mspfoot">${m.notes.map(esc).join("<br>")}</div>`:""}${m.included?`<h2>What's included</h2><div class="cnote" style="color:var(--body)">${esc(m.included)}</div>`:""}`}
+
+   <h2>Quote calculator</h2>
+   <div class="add" style="margin-top:0"><select id="mc-acct" style="flex:0 0 260px" onchange="mspCalcAcct=this.value"><option value="">Pick a client to save to (optional)</option>${accts.map(a=>`<option value="${a.id}" ${a.id===mspCalcAcct?"selected":""}>${esc(a.name)}</option>`).join("")}</select><button onclick="mspCalc={};render()">Clear</button></div>
+   <div class="tbl msp">
+    <div class="tr head" style="grid-template-columns:minmax(0,1fr) 90px 90px 110px"><div>Device</div><div class="num">Each</div><div class="num">Qty</div><div class="num">Monthly</div></div>
+    ${calcRows}
+    <div class="tr" style="grid-template-columns:minmax(0,1fr) 110px 110px"><div class="tot">Total</div><div class="num tot" id="mc-mo"></div><div class="num tot" id="mc-yr"></div></div>
+   </div>
+   <div class="add"><input type="text" id="mc-note" placeholder="Note (e.g. Randy's price, what's covered)"><input type="text" id="mc-ovr" placeholder="Agreed $/mo (optional)" style="flex:0 0 190px;min-width:0"><button class="primary" onclick="mspSave()">Save as client plan</button></div>
+
+   <h2>Client MSP plans</h2>
+   <div class="tbl msp">
+    <div class="tr head" style="grid-template-columns:200px minmax(0,1fr) 110px 110px 120px 24px"><div>Client</div><div>Devices</div><div class="num">Monthly</div><div class="num">Yearly</div><div>Status</div><div></div></div>
+    ${plans.map(({pl,a})=>{const mo=mspPlanMonthly(pl);return `<div class="tr" style="grid-template-columns:200px minmax(0,1fr) 110px 110px 120px 24px"><div class="k" style="cursor:pointer" onclick="go('${a.id}')">${esc(a.name)}</div><div>${esc(mspPlanText(pl))}${pl.note?`<div class="hint" style="margin-top:2px">${esc(pl.note)}</div>`:""}<div><button class="link eb" style="font-size:12.5px;padding:0" onclick="mspLoad('${a.id}')">Open in calculator</button></div></div><div class="num">${money(mo)}</div><div class="num">${money(mo*12)}</div><div><select onchange="mspPlan('${a.id}').status=this.value;touch()">${["Pitched","Quoted","Signed","Declined"].map(x=>`<option ${x===(pl.status||"Pitched")?"selected":""}>${x}</option>`).join("")}</select></div><button class="x" title="Delete plan" onclick="mspDelPlan('${a.id}')">&#x2715;</button></div>`}).join("")||`<div class="empty">No client plans yet. Use the calculator and Save as client plan.</div>`}
+   </div>`;
+}
+function mspSet(ri,i,v){const r=msp().rows[ri];r.prices=r.prices||[];r.prices[i]=v.trim()===""?"":String(num(v)??v);touch()}
+function mspAddRow(){const m=msp();m.rows.push({id:"r"+Date.now().toString(36),desc:"New line",prices:m.periods.map(()=>"")});touch();render()}
+function mspAddPeriod(){const n=prompt("Name for the new price list (e.g. Jan 2027). It starts as a copy of the current prices.");if(!n||!n.trim())return;const m=msp();const ci=m.current;m.periods.unshift(n.trim());m.rows.forEach(r=>{r.prices=r.prices||[];r.prices.unshift((r.prices[ci]??""))});m.current=0;touch();render()}
+function mspTot(){const m=msp();let t=0;m.rows.forEach(r=>{const q=mspCalc[r.id]||0,v=q*(mspPrice(r)||0);t+=v;const el=document.getElementById("mc-"+r.id);if(el)el.textContent=q?money(v):""});const mo=document.getElementById("mc-mo"),yr=document.getElementById("mc-yr");if(mo)mo.textContent=money(t)+"/mo";if(yr)yr.textContent=money(t*12)+"/yr"}
+function mspSave(){
+  const id=document.getElementById("mc-acct").value;if(!id){alert("Pick a client first.");return}
+  const items={};Object.entries(mspCalc).forEach(([k,q])=>{if(q>0)items[k]=q});
+  const note=document.getElementById("mc-note").value.trim(), ovr=document.getElementById("mc-ovr").value.trim();
+  const m=msp();let pl=mspPlan(id);if(!pl){pl={acct:id,status:"Pitched"};m.clients.push(pl)}
+  pl.items=items;pl.d=today();if(note)pl.note=note;if(ovr)pl.override=String(num(ovr));else delete pl.override;
+  touch();render();toast("Saved MSP plan for "+esc(acctName(id))+".");
+}
+function mspLoad(id){const pl=mspPlan(id);mspCalc={...(pl&&pl.items||{})};mspCalcAcct=id;view="msp";current=null;render();setTimeout(()=>{const n=document.getElementById("mc-note"),o=document.getElementById("mc-ovr");if(pl){if(n)n.value=pl.note||"";if(o)o.value=pl.override||""}mspTot();document.getElementById("mc-acct").scrollIntoView({block:"center"})},0)}
+function mspDelPlan(id){if(!confirm("Delete this client's MSP plan?"))return;const m=msp();m.clients=m.clients.filter(c=>c.acct!==id);touch();render()}
 
 /* ---------- email log ---------- */
 let emOpen=new Set(), emForm=false;
