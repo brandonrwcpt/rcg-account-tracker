@@ -248,6 +248,9 @@ ul.prep b{color:var(--navy)}
 #toast{display:none;position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;font-size:15px;z-index:99;max-width:560px}
 @media print{#toast{display:none!important}}
 /* to-do */
+.tacts{display:flex;gap:6px;margin-top:8px}
+.tacts button{padding:4px 12px;font-size:13.5px}
+.held{font-size:13px;font-weight:600;color:#9A6A00;margin-top:4px}
 .todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
 .todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
 .todo .tt{font-weight:600;color:var(--navy);line-height:1.4}
@@ -769,7 +772,16 @@ function acctBuys(a,s){
 
 /* ---------- to-do ---------- */
 let todoShow="open", todoAcct="";
-function openTodos(){return (data.todos||[]).filter(t=>!t.done)}
+function openTodos(){return (data.todos||[]).filter(t=>!t.done&&!t.hold)}
+function heldTodos(h){return (data.todos||[]).filter(t=>!t.done&&t.hold===h)}
+function holdTodo(id,h){
+  const t=todoById(id);
+  if(h==="paused"){const why=prompt("Why is this paused? (optional, for example: waiting on Randy)",t.holdWhy||"");if(why===null)return;if(why.trim())t.holdWhy=why.trim();else delete t.holdWhy}
+  else delete t.holdWhy;
+  if(h){t.hold=h;t.holdOn=today()}else{delete t.hold;delete t.holdOn;delete t.holdWhy}
+  save();render();
+}
+function markDone(id){const t=todoById(id);t.done=true;t.doneOn=today();delete t.hold;delete t.holdOn;save();render()}
 function todoById(id){return (data.todos||[]).find(t=>t.id===id)}
 function sortTodos(list){return [...list].sort((a,b)=>(b.pri==="High")-(a.pri==="High")||(a.due||"9999").localeCompare(b.due||"9999")||(a.added||"").localeCompare(b.added||""))}
 function todoRow(t,compact){
@@ -782,22 +794,26 @@ function todoRow(t,compact){
   return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
    <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
     ${t.src||t.u?`<div class="src">${t.u?`<a class="mail" onclick="openTodoLink('${t.id}')" title="Open the email in Outlook">&#9993; ${esc(t.src||"Open email")}</a>`:esc(t.src)}</div>`:""}
-    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div></div>
+    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div>
+    ${t.hold&&!t.done?`<div class="held">${t.hold==="paused"?"Paused":"Moved to Later"}${t.holdOn?" "+fmt(t.holdOn):""}${t.holdWhy?": "+esc(t.holdWhy):""}</div>`:""}
+    <div class="tacts">${t.done?`<button onclick="toggleTodo('${t.id}')">Reopen</button>`
+      :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button>${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div></div>
    <div class="due">${late?`<div class="why" style="margin-bottom:3px">Overdue</div>`:""}<input type="date" value="${esc(t.due||"")}" onchange="setDue('${t.id}',this.value)"></div>
    <button class="x" title="Delete" onclick="delTodo('${t.id}')">&#x2715;</button></div>`;
 }
 function renderTodo(){
   const td=today(), wk=shiftDay(td,7), all=data.todos||[];
-  let list=all.filter(t=>todoShow==="open"?!t.done:t.done);
+  let list=todoShow==="open"?openTodos():todoShow==="done"?all.filter(t=>t.done):heldTodos(todoShow);
   if(todoAcct)list=list.filter(t=>todoAcct==="none"?!t.acct:t.acct===todoAcct);
   const open=openTodos();
   const groups=todoShow==="open"?[
     ["Overdue",list.filter(t=>t.due&&t.due<td),"red"],
     ["Today",list.filter(t=>t.due===td)],
     ["This week",list.filter(t=>t.due>td&&t.due<=wk)],
-    ["Later",list.filter(t=>t.due>wk)],
+    ["Coming up",list.filter(t=>t.due>wk)],
     ["No date",list.filter(t=>!t.due)]]
-    :[["Done",[...list].sort((a,b)=>(b.doneOn||"").localeCompare(a.doneOn||""))]];
+    :todoShow==="done"?[["Done",[...list].sort((a,b)=>(b.doneOn||"").localeCompare(a.doneOn||""))]]
+    :[[todoShow==="later"?"Later, not pressing":"Paused",sortTodos(list)]];
   const acctOpts=[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("");
   return `<div class="eyebrow">Brandon's list</div>
    <div class="titlerow"><h1>My To-Do</h1><div></div></div>
@@ -817,11 +833,11 @@ function renderTodo(){
     <button class="primary" onclick="addTodo()">Add</button>
    </div>
    <div class="tfilters">
-    <span class="seg"><a class="${todoShow==="open"?"on":""}" onclick="todoShow='open';render()">Open</a><a class="${todoShow==="done"?"on":""}" onclick="todoShow='done';render()">Done</a></span>
+    <span class="seg"><a class="${todoShow==="open"?"on":""}" onclick="todoShow='open';render()">Open ${open.length}</a><a class="${todoShow==="later"?"on":""}" onclick="todoShow='later';render()">Later ${heldTodos("later").length}</a><a class="${todoShow==="paused"?"on":""}" onclick="todoShow='paused';render()">Paused ${heldTodos("paused").length}</a><a class="${todoShow==="done"?"on":""}" onclick="todoShow='done';render()">Done</a></span>
     <select style="width:auto" onchange="todoAcct=this.value;render()"><option value="">All clients</option><option value="none" ${todoAcct==="none"?"selected":""}>Not assigned</option>${[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}" ${todoAcct===a.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select>
    </div>
    <div class="todo" style="margin-top:8px">
-    ${groups.filter(g=>g[1].length).map(g=>`<div class="grp ${g[2]||""}">${g[0]} &#160;${g[1].length}</div><div class="tbl" style="border-top:none;margin-top:0">${(todoShow==="open"?sortTodos(g[1]):g[1]).map(t=>todoRow(t)).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">${todoShow==="open"?"Nothing open. Add something above.":"Nothing done yet."}</div>`}
+    ${groups.filter(g=>g[1].length).map(g=>`<div class="grp ${g[2]||""}">${g[0]} &#160;${g[1].length}</div><div class="tbl" style="border-top:none;margin-top:0">${(todoShow==="open"?sortTodos(g[1]):g[1]).map(t=>todoRow(t)).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">${{open:"Nothing open. Add something above.",later:"Nothing moved to Later.",paused:"Nothing paused.",done:"Nothing done yet."}[todoShow]}</div>`}
    </div>`;
 }
 function fillProjSel(){
@@ -871,9 +887,11 @@ function assignTodo(id){
   save();render();
 }
 function acctTodos(a,s){
-  const list=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(s==="all"||t.p===s)));
+  const list=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(s==="all"||t.p===s)));
+  const held=(data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&t.hold&&(s==="all"||t.p===s));
   return `<h2>My To-Do${s!=="all"?`<span class="filt">${esc(projName(a,s))}</span>`:""} <a onclick="goTodo()">Full list</a></h2>
    <div class="tbl todo">${list.map(t=>todoRow(t)).join("")||`<div class="empty">Nothing on your list for this ${s==="all"?"client":"project"}.</div>`}</div>
+   ${held.length?`<div class="hint">${held.length} more set to Later or Paused. <a style="cursor:pointer" onclick="todoShow='${held.some(t=>t.hold==="later")?"later":"paused"}';goTodo()">See them</a></div>`:""}
    <div class="add"><input type="text" id="at-t" placeholder="Something you need to do here" onkeydown="if(event.key==='Enter')addAcctTodo()"><input type="date" id="at-d" style="flex:0 0 170px"><button onclick="addAcctTodo()">Add</button></div>`;
 }
 
@@ -1071,7 +1089,7 @@ function printBrief(){
 
    ${(()=>{const bs=(data.purchases||[]).filter(b=>b.acct===a.id&&b.status!=="Cancelled"&&(!P||b.p===P.id));return bs.length?`<h2>Purchasing</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>Item</div><div>Vendor</div><div>Status</div><div style="text-align:right">Cost</div><div style="text-align:right">Sell</div></div>${bs.map(b=>`<div class="tr" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>${esc(b.item)}${b.qty>1?` <span style="color:var(--muted)">x${b.qty}</span>`:""}${b.quote?`<div style="font-size:9pt;color:var(--muted)">Quote ${esc(b.quote)}${b.orderNo?" | Order "+esc(b.orderNo):""}</div>`:""}</div><div>${esc(b.vendor||"")}</div><div>${esc(b.status)}</div><div style="text-align:right">${money(lineCost(b))}</div><div style="text-align:right">${money(lineSell(b))}</div></div>`).join("")}</div>`:""})()}
 
-   ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
+   ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
 
    <h2>Open Questions and Blockers</h2>
    ${qOpen.length?`<div class="tbl">${qOpen.map(x=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr)"><div style="color:var(--slate)">&#9633;</div><div>${esc(x.t)}${tagged(x)}</div></div>`).join("")}</div>`:`<div class="none">Nothing open.</div>`}
