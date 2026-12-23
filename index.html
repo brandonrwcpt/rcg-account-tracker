@@ -112,6 +112,14 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
 .dgrid h2{display:flex;justify-content:space-between;align-items:baseline}
 .dgrid h2 a{font-size:13px;font-weight:600;color:var(--slate);cursor:pointer}
 .dgrid h2 a:hover{color:var(--navy);text-decoration:underline}
+.dgrid h2.dh{cursor:pointer;user-select:none}
+.dgrid h2.dh .car{display:inline-block;width:20px;font-size:16px;color:var(--slate)}
+.dgrid h2.dh .cnt{font-size:13px;font-weight:700;color:var(--slate);margin-left:8px}
+.dgrid h2.dh.shut{margin-bottom:0;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.dgrid h2 .hr{display:flex;gap:14px;align-items:baseline}
+.more{display:block;width:100%;text-align:left;font-size:13px;font-weight:600;color:var(--slate);background:none;border:none;border-bottom:1px solid var(--rule);padding:9px 0}
+.more:hover{color:var(--navy);background:none;text-decoration:underline}
+.em .src{font-size:12.5px;color:var(--muted);margin-top:2px}
 .why{font-size:12.5px;font-weight:700;letter-spacing:.5px;color:var(--red)}
 .bar5{display:grid;grid-template-columns:150px minmax(0,1fr) 30px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .bar5 .b{height:10px;background:var(--soft2)}
@@ -478,6 +486,20 @@ function render(){
   app.innerHTML=html;
 }
 
+let dashMore={};
+function dashFolds(){try{return JSON.parse(localStorage.getItem("rcg-dash-fold")||"{}")}catch(e){return {}}}
+function foldDash(k){const f=dashFolds();f[k]=!f[k];try{localStorage.setItem("rcg-dash-fold",JSON.stringify(f))}catch(e){}render()}
+function dsec(k,title,cnt,right,body){const shut=!!dashFolds()[k];
+  return `<h2 class="dh${shut?" shut":""}" onclick="foldDash('${k}')" title="${shut?"Show":"Hide"} this section"><span><span class="car">${shut?"&#9656;":"&#9662;"}</span>${title}${cnt?`<span class="cnt">${cnt}</span>`:""}</span><span class="hr" onclick="event.stopPropagation()">${right||""}</span></h2>${shut?"":body}`}
+function moreBtn(k,total,n){if(total<=n)return "";return `<button class="more" onclick="dashMore['${k}']=!dashMore['${k}'];render()">${dashMore[k]?"Show less":"Show "+(total-n)+" more"}</button>`}
+function isScan(e){return /^Email scan:/i.test(e.t||"")}
+function scanNotes(){return (data.daily||[]).filter(e=>isScan(e)&&!e.seen).sort((a,b)=>(b.ts||0)-(a.ts||0))}
+function scanSeen(id){const e=dEntry(id);if(!e)return;e.seen=true;save();render()}
+function scanAllSeen(){const l=scanNotes();if(!l.length)return;l.forEach(e=>e.seen=true);save();render();toast("Cleared "+l.length+" email update"+(l.length>1?"s":"")+". They're still in Daily Notes.")}
+function scanTodo(id){const e=dEntry(id);if(!e)return;const a=data.accounts.find(x=>x.id===e.acct);
+  const t=prompt("New to-do (edit it if you want):",(a?a.name+": ":"")+e.t.replace(/^Email scan:\s*/i,""));if(t===null||!t.trim())return;
+  const x=newTodo(t.trim(),e.acct||"","","");x.src=(e.notes&&e.notes[0]&&e.notes[0].t)||"Email scan "+fmt(e.d);e.seen=true;save();render();toast("Added to your To-Do list")}
+function qAnswered(aid,i){const a=data.accounts.find(x=>x.id===aid);if(!a||!a.questions||!a.questions[i])return;a.questions[i].done=true;a.updated=today();save();render();toast("Marked answered")}
 function greet(){const h=new Date().getHours();return h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
 function renderDash(){
   const td=today(), open=data.accounts.filter(a=>!closed(a));
@@ -491,7 +513,8 @@ function renderDash(){
   const qs=[];data.accounts.forEach(a=>(a.questions||[]).forEach((q,i)=>{if(!q.done)qs.push({a,q,i})}));
   const recent=[];
   data.accounts.forEach(a=>(a.timeline||[]).forEach(x=>recent.push({d:x.d,t:x.t,a,k:0})));
-  daily.forEach(e=>recent.push({d:e.d,t:e.t,a:data.accounts.find(x=>x.id===e.acct),daily:e,k:e.ts||0}));
+  daily.forEach(e=>{if(!isScan(e))recent.push({d:e.d,t:e.t,a:data.accounts.find(x=>x.id===e.acct),daily:e,k:e.ts||0})});
+  const scans=scanNotes(), todos=sortTodos(openTodos());
   recent.sort((x,y)=>y.d.localeCompare(x.d)||y.k-x.k);
   const counts=STATUSES.map(s=>[s,data.accounts.filter(a=>a.status===s).length]).filter(x=>x[1]);
   const max=Math.max(1,...counts.map(x=>x[1]));
@@ -508,27 +531,30 @@ function renderDash(){
    </div>
    <div class="dgrid">
     <div>
-     <h2>Needs Attention</h2>
-     <div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${a.nextStep||a.nextDate?stepBtns(a.id,""):""}`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span>${stepBtns(a.id,p.id)}</div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>
+     ${scans.length?dsec("email","From Email",scans.length,`<a onclick="scanAllSeen()">Mark all reviewed</a>`,
+       `<div class="tbl em">${(dashMore.email?scans:scans.slice(0,5)).map(e=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr) 128px"><div class="d">${fmt(e.d)}</div><div>${acctName(e.acct)?`<span class="k" style="cursor:pointer" onclick="go('${e.acct}')">${esc(acctName(e.acct))}</span> &#160;`:""}${esc(e.t.replace(/^Email scan:\s*/i,""))}${e.notes&&e.notes[0]?`<div class="src">${esc(e.notes[0].t)}</div>`:""}</div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" title="Reviewed, clear it" onclick="scanSeen('${e.id}')">&#10003; Got it</button><button title="Make a to-do from this" onclick="scanTodo('${e.id}')">To-Do</button></div></div>`).join("")}${moreBtn("email",scans.length,5)}</div>`):""}
 
-     <h2>Due This Week</h2>
-     <div class="tbl click">${soon.map(x=>`<div class="tr" style="${c3}" onclick="goProj('${x.a.id}','${x.p?x.p.id:"all"}')"><div><div class="k">${esc(x.a.name)}${x.p?` <span class="filt" style="margin-left:4px">${esc(x.p.name)}</span>`:""}</div><div style="font-size:14px">${esc(x.step)}</div>${stepBtns(x.a.id,x.p?x.p.id:"")}</div><div style="text-align:right">${x.date===td?`<span class="why">Today</span>`:`<span class="d">${weekday(x.date).slice(0,3)} ${fmt(x.date)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>
+     ${dsec("attn","Needs Attention",attention.length,"",
+       `<div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${a.nextStep||a.nextDate?stepBtns(a.id,""):""}`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span>${stepBtns(a.id,p.id)}</div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>`)}
 
-     <h2>Recent Activity</h2>
-     <div class="tbl">${recent.slice(0,8).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}</div>
+     ${dsec("week","Due This Week",soon.length,"",
+       `<div class="tbl click">${soon.map(x=>`<div class="tr" style="${c3}" onclick="goProj('${x.a.id}','${x.p?x.p.id:"all"}')"><div><div class="k">${esc(x.a.name)}${x.p?` <span class="filt" style="margin-left:4px">${esc(x.p.name)}</span>`:""}</div><div style="font-size:14px">${esc(x.step)}</div>${stepBtns(x.a.id,x.p?x.p.id:"")}</div><div style="text-align:right">${x.date===td?`<span class="why">Today</span>`:`<span class="d">${weekday(x.date).slice(0,3)} ${fmt(x.date)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>`)}
+
+     ${dsec("recent","Recent Activity","","",
+       `<div class="tbl">${recent.slice(0,dashMore.recent?25:6).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}${moreBtn("recent",Math.min(recent.length,25),6)}</div>`)}
     </div>
     <div>
-     <h2>My To-Do <a onclick="goTodo()">See all</a></h2>
-     <div class="tbl todo">${sortTodos(openTodos()).slice(0,8).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${openTodos().length>8?`<div class="empty">+${openTodos().length-8} more on the To-Do list</div>`:""}</div>
+     ${dsec("todo","My To-Do",todos.length,`<a onclick="goTodo()">See all</a>`,
+       `<div class="tbl todo">${(dashMore.todo?todos:todos.slice(0,6)).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${moreBtn("todo",todos.length,6)}</div>`)}
 
-     <h2>Open Tasks <a onclick="goDaily(today())">Daily Notes</a></h2>
-     <div class="tbl">${tasks.slice(0,10).map(e=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 60px"><label class="q"><input type="checkbox" onchange="toggleDaily('${e.id}')"><span>${esc(e.t)}${acctName(e.acct)?`<span class="tag" onclick="event.preventDefault();event.stopPropagation();go('${e.acct}')">${esc(acctName(e.acct))}</span>`:""}</span></label><div class="d" style="text-align:right;font-size:13px">${e.d<td?`<span class="why">${fmt(e.d)}</span>`:"Today"}</div></div>`).join("")||`<div class="empty">No open tasks.</div>`}${tasks.length>10?`<div class="empty">+${tasks.length-10} more in Daily Notes</div>`:""}</div>
+     ${dsec("tasks","Open Tasks",tasks.length,`<a onclick="goDaily(today())">Daily Notes</a>`,
+       `<div class="tbl">${(dashMore.tasks?tasks:tasks.slice(0,6)).map(e=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 60px"><label class="q"><input type="checkbox" onchange="toggleDaily('${e.id}')"><span>${esc(e.t)}${acctName(e.acct)?`<span class="tag" onclick="event.preventDefault();event.stopPropagation();go('${e.acct}')">${esc(acctName(e.acct))}</span>`:""}</span></label><div class="d" style="text-align:right;font-size:13px">${e.d<td?`<span class="why">${fmt(e.d)}</span>`:"Today"}</div></div>`).join("")||`<div class="empty">No open tasks.</div>`}${moreBtn("tasks",tasks.length,6)}</div>`)}
 
-     <h2>Open Questions</h2>
-     <div class="tbl">${qs.slice(0,8).map(x=>`<div class="tr" style="grid-template-columns:minmax(0,1fr);cursor:pointer" onclick="go('${x.a.id}')"><div><span class="k">${esc(x.a.name)}</span><div style="font-size:14px">${esc(x.q.t)}</div></div></div>`).join("")||`<div class="empty">No open questions.</div>`}</div>
+     ${dsec("qs","Open Questions",qs.length,"",
+       `<div class="tbl">${(dashMore.qs?qs:qs.slice(0,5)).map(x=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 96px;cursor:pointer" onclick="go('${x.a.id}')"><div><span class="k">${esc(x.a.name)}</span><div style="font-size:14px">${esc(x.q.t)}</div></div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button title="Mark this question answered" onclick="event.stopPropagation();qAnswered('${x.a.id}',${x.i})">&#10003; Answered</button></div></div>`).join("")||`<div class="empty">No open questions.</div>`}${moreBtn("qs",qs.length,5)}</div>`)}
 
-     <h2>Accounts by Status</h2>
-     <div style="border-top:2px solid var(--navy)">${counts.map(([s,n])=>`<div class="bar5"><div>${st(s)}</div><div class="b"><i style="width:${Math.round(n/max*100)}%"></i></div><div class="n">${n}</div></div>`).join("")||`<div class="empty">No accounts yet.</div>`}</div>
+     ${dsec("status","Accounts by Status","","",
+       `<div style="border-top:2px solid var(--navy)">${counts.map(([s,n])=>`<div class="bar5"><div>${st(s)}</div><div class="b"><i style="width:${Math.round(n/max*100)}%"></i></div><div class="n">${n}</div></div>`).join("")||`<div class="empty">No accounts yet.</div>`}</div>`)}
     </div>
    </div>`;
 }

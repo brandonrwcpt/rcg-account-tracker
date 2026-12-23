@@ -31,13 +31,13 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
      // status: Needs approval | Approved, to order | Ordered | Received | Billed to client | On hold | Cancelled. cost/sell are per-unit strings
   msp?: { periods:["Dec 2026",...], current: index of the live column, rows:[{id, desc, mark?, prices:[per period, monthly $ strings]}], notes:[footnotes], included: text,
           clients:[{acct, items:{rowId:qty}, override?: agreed $/mo string, note?, status?: Pitched|Quoted|Signed|Declined, d}] },   // MSP Pricing tab; RCG's price list lives ONLY in the data file, never in the repo
-  daily: [{ id, d, ts, type: "Task"|"Note"|"Meeting", acct, t, done, notes:[{t,ts}], carried?, logged? }] }
+  daily: [{ id, d, ts, type: "Task"|"Note"|"Meeting", acct, t, done, notes:[{t,ts}], carried?, logged?, seen? }] }
 ```
 Dates are `YYYY-MM-DD` strings. Account statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
 Project statuses: Upcoming, Quoting, Quoted, In progress, Waiting on client, Waiting on us, On hold, Complete, Lost.
 
 ## Screens
-- **Dashboard** (default): quick capture to Daily Notes, five summary counts, Needs Attention, Due This Week (each next step has **Done** and **+1 week** buttons: Done logs "Done: step" to the timeline and clears the next step/date; +1 week pushes the due date), Open Tasks, Open Questions, Recent Activity, Accounts by Status.
+- **Dashboard** (default): quick capture to Daily Notes, five summary counts, From Email (unreviewed "Email scan:" daily notes with Got it / To-Do buttons; Got it sets optional `seen:true` on the daily entry; scan notes are left out of Recent Activity), Needs Attention, Due This Week (each next step has **Done** and **+1 week** buttons: Done logs "Done: step" to the timeline and clears the next step/date; +1 week pushes the due date), Open Tasks, Open Questions (each with an Answered button), Recent Activity, Accounts by Status. Every section header collapses (remembered in localStorage `rcg-dash-fold`) and long lists show a few rows with Show more.
 - **All accounts**: summary strip and account list.
 - **Daily Notes**: day-by-day tasks, notes and meetings with account tags, bullet notes, carry-forward of open tasks, Send to timeline. Modeled on Brandon's OptiTask app.
 - **To-Do**: Brandon's own list. Tabs: Open, Later (not pressing), Paused (stuck, optional reason), Done. Each row has Done / Later / Pause buttons (Back to open when held). Later and Paused items drop out of Open, the counts, the Dashboard, account pages and Print Brief. Open is grouped Overdue, Today, This week, Coming up, No date. Each item can be tied to a client and project (or left loose), has a due date, High flag, a source line, and an optional email link `u` (Outlook on the web `https://outlook.cloud.microsoft/mail/id/...` URL) that opens the thread. Shows on the Dashboard (My To-Do panel and count), on each account page (filtered by the selected project), and in Print Brief as "On Our Plate".
