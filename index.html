@@ -113,6 +113,12 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
 .dgrid h2 a{font-size:13px;font-weight:600;color:var(--slate);cursor:pointer}
 .dgrid h2 a:hover{color:var(--navy);text-decoration:underline}
 .dgrid h2.dh{cursor:pointer;user-select:none}
+.qtot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:2px solid var(--navy);border-bottom:1px solid var(--rule);margin-top:18px}
+.qtot>div{padding:12px 18px;border-left:1px solid var(--rule)}.qtot>div:first-child{border-left:none;padding-left:0}
+.qtot .n{font-size:24px;font-weight:700;color:var(--navy)}.qtot .t{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--slate)}
+.qlines input{width:100%}.qlines input.pn{text-align:right}
+.st-sent i{background:#7A93AD}.st-draft i{background:#C9D1DA}.st-expired i{background:var(--red)}
+.pmoney{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dgrid h2.dh .car{display:inline-block;width:20px;font-size:16px;color:var(--slate)}
 .dgrid h2.dh .cnt{font-size:13px;font-weight:700;color:var(--slate);margin-left:8px}
 .dgrid h2.dh.shut{margin-bottom:0;padding-bottom:8px;border-bottom:1px solid var(--rule)}
@@ -356,7 +362,15 @@ function addProject(){
   (a.projects=a.projects||[]).push({id,name:name.trim(),status:"Upcoming",nextStep:"",nextDate:"",deal:"",created:today()});
   projSel[a.id]=id;touch();render();
 }
-function setPF(k,v){const p=curProj();if(!p)return;p[k]=v;if(k==="status"&&pclosed(p)&&!p.closedOn)p.closedOn=today();if(k==="status"&&!pclosed(p))delete p.closedOn;touch();render()}
+function setPF(k,v,force){const p=curProj();if(!p)return;const was=p.status;
+  if(k==="status"&&v==="Lost"&&(was!=="Lost"||force)){const r=askWhy(p.name);if(!r){render();return}p.lostWhy=r.why;if(r.note)p.lostNote=r.note;else delete p.lostNote;
+    if(was!=="Lost"){const a=acc();(a.timeline=a.timeline||[]).push({d:today(),t:"Lost: "+p.name+". Reason: "+r.why+(r.note?" ("+r.note+")":""),p:p.id});
+      quotes().filter(q=>q.p===p.id&&q.acct===a.id&&q.status==="Sent").forEach(q=>{q.status="Lost";q.closedOn=today();q.why=r.why;if(r.note)q.whyNote=r.note;qCloseFus(q)})}}
+  if(k==="amount"||k==="mrr"){if(v)p[k]=v;else delete p[k];touch();render();return}
+  p[k]=v;
+  if(k==="status"&&(v==="In progress"||v==="Complete")&&!p.wonOn&&OPEN_ST.includes(was))p.wonOn=today();
+  if(k==="status"&&v!=="Lost"){delete p.lostWhy;delete p.lostNote}
+  if(k==="status"&&pclosed(p)&&!p.closedOn)p.closedOn=today();if(k==="status"&&!pclosed(p))delete p.closedOn;touch();render()}
 function renameProject(){const p=curProj();const n=prompt("Project name",p.name);if(n===null||!n.trim())return;p.name=n.trim();touch();render()}
 function deleteProject(){
   const a=acc(),p=curProj();
@@ -387,7 +401,7 @@ async function fileMod(){try{return (await fileHandle.getFile()).lastModified}ca
 let base=null; // the file's contents as of the last load or save; used to merge outside changes
 function snap(x){return JSON.parse(JSON.stringify(x))}
 function J(x){return JSON.stringify(x)}
-const MKEY={accounts:"id",projects:"id",todos:"id",daily:"id",purchases:"id",rows:"id",clients:"acct"};
+const MKEY={accounts:"id",quotes:"id",projects:"id",todos:"id",daily:"id",purchases:"id",rows:"id",clients:"acct"};
 // Three-way merge: keep every change made in the app since base, on top of the newer file.
 function merge3(b,l,f,key){
   if(J(l)===J(b))return f;
@@ -511,12 +525,13 @@ function goTodo(){view="todo";current=null;document.getElementById("q").value=""
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="pipe"?"on":""}" onclick="goPipe()">Pipeline${openQuotes().length?` <span class="count">${openQuotes().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
 function render(){
   if(view==="msp")setTimeout(()=>{if(view==="msp")mspTot()},0);
+  if(view==="quote")setTimeout(qRefresh,0);
   const app=document.getElementById("app");
   if(pendingHandle&&!fileHandle){
     app.innerHTML=`<div class="center"><div class="eyebrow">Welcome back</div><h1>Reconnect to your data file</h1>
@@ -527,7 +542,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="quote"&&qDraft?renderQuote():view==="pipe"?renderPipe():view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -568,7 +583,7 @@ function renderDash(){
    <div class="titlerow"><h1>${greet()}, Brandon</h1><div style="display:flex;gap:8px"><button onclick="goDaily(today())">Daily Notes</button><button class="primary" onclick="addAccount()">Add account</button></div></div>
    <div class="cap"><select id="qc-type"><option>Task</option><option selected>Note</option><option>Meeting</option></select><select id="qc-acct"><option value="">No account</option>${[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select><input type="text" id="qc-t" placeholder="Quick capture to today's Daily Notes. Press Enter." onkeydown="if(event.key==='Enter')quickCap()"><button class="primary" onclick="quickCap()">Add</button></div>
    <div class="sum five">
-    <div><div class="n">${open.length}</div><div class="t">Open accounts</div></div>
+    <div style="cursor:pointer" onclick="goPipe()"><div class="n">${money(pipeStats(td,td).openOne).replace(".00","")}</div><div class="t">Open pipeline${openQuotes().length?` <span style="color:var(--slate)">${openQuotes().length} quotes out</span>`:""}</div></div>
     <div><div class="n">${open.filter(a=>a.status==="Waiting on us").length}</div><div class="t">Waiting on us</div></div>
     <div><div class="n">${attention.length}</div><div class="t">Need attention</div></div>
     <div style="cursor:pointer" onclick="goTodo()"><div class="n">${openTodos().length}</div><div class="t">To-do${openTodos().filter(t=>t.due&&t.due<td).length?` <span class="why">${openTodos().filter(t=>t.due&&t.due<td).length} late</span>`:""}</div></div>
@@ -578,6 +593,9 @@ function renderDash(){
     <div>
      ${scans.length?dsec("email","From Email",scans.length,`<a onclick="scanAllSeen()">Mark all reviewed</a>`,
        `<div class="tbl em">${(dashMore.email?scans:scans.slice(0,5)).map(e=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr) 128px"><div class="d">${fmt(e.d)}</div><div>${acctName(e.acct)?`<span class="k" style="cursor:pointer" onclick="go('${e.acct}')">${esc(acctName(e.acct))}</span> &#160;`:""}${esc(e.t.replace(/^Email scan:\s*/i,""))}${e.notes&&e.notes[0]?`<div class="src">${esc(e.notes[0].t)}</div>`:""}</div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" title="Reviewed, clear it" onclick="scanSeen('${e.id}')">&#10003; Got it</button><button title="Make a to-do from this" onclick="scanTodo('${e.id}')">To-Do</button></div></div>`).join("")}${moreBtn("email",scans.length,5)}</div>`):""}
+
+     ${openQuotes().length?dsec("quotes","Open Quotes",openQuotes().length,`<a onclick="goPipe()">Pipeline</a>`,
+       `<div class="tbl">${(dashMore.quotes?openQuotes():openQuotes().slice(0,4)).map(q=>{const f=qFus(q)[0];return `<div class="tr" style="grid-template-columns:minmax(0,1fr) 128px"><div style="cursor:pointer" onclick="goProj('${q.acct}','${q.p||"all"}')"><span class="k">${esc(acctName(q.acct))}</span> &#160;${esc(qLabel(q))}<div class="hint" style="margin-top:2px">${qAmt(q)} &#160;|&#160; ${daysSince(q.d)} days out${f?` &#160;|&#160; follow up ${f.due<td?`<span class="why">${fmt(f.due)}</span>`:fmt(f.due)}`:""}${q.valid&&q.valid<td?` &#160;|&#160; <span class="why">expired ${fmt(q.valid)}</span>`:""}</div></div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" onclick="qWon('${q.id}')">Won</button><button onclick="qLost('${q.id}')">Lost</button></div></div>`}).join("")}${moreBtn("quotes",openQuotes().length,4)}</div>`):""}
 
      ${dsec("attn","Needs Attention",attention.length,"",
        `<div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${a.nextStep||a.nextDate?stepBtns(a.id,""):""}`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span>${stepBtns(a.id,p.id)}</div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>`)}
@@ -654,6 +672,8 @@ function renderAccount(a){
    <h2>Projects</h2>
    ${renderProjects(a,s,P)}
 
+   ${acctQuotes(a,s)}
+
    ${renderPrep(a,s,P)}
 
    ${acctTodos(a,s)}
@@ -705,10 +725,10 @@ function renderProjects(a,s,P){
   const list=projs(a);
   const tabs=`<div class="ptabs"><a class="${s==="all"?"on":""}" onclick="pickTab('all')">All</a>${list.map(p=>`<a class="${s===p.id?"on ":""}${pclosed(p)?"done":""}" onclick="pickTab('${p.id}')" title="${esc(p.status)}"><span class="st st-${p.status.toLowerCase().replace(/[^a-z]+/g,"-")}" style="gap:0"><i></i></span>${esc(p.name)}</a>`).join("")}<span class="newp"><button class="link" onclick="addProject()">+ New project</button></span></div>`;
   if(!P){
-    const c="grid-template-columns:minmax(0,1.1fr) 150px minmax(0,1.6fr) 80px";
+    const c="grid-template-columns:minmax(0,1.1fr) 150px minmax(0,1.6fr) 110px 80px";
     const rows=[...list].sort((x,y)=>pclosed(x)-pclosed(y)||(x.nextDate||"9999").localeCompare(y.nextDate||"9999"));
     return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">All projects</div><button onclick="printBrief()">Print brief</button></div>
-     ${list.length?`<div class="tbl click"><div class="tr head" style="${c}"><div>Project</div><div>Status</div><div>Next step</div><div>Due</div></div>${rows.map(p=>`<div class="tr" style="${c}" onclick="pickTab('${p.id}')"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`
+     ${list.length?`<div class="tbl click"><div class="tr head" style="${c}"><div>Project</div><div>Status</div><div>Next step</div><div style="text-align:right">Value</div><div>Due</div></div>${rows.map(p=>`<div class="tr" style="${c}" onclick="pickTab('${p.id}')"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div style="text-align:right;font-size:13.5px">${[pOne(p)?money(pOne(p)).replace(".00",""):"",pMo(p)?money(pMo(p)).replace(".00","")+"/mo":""].filter(Boolean).join(" + ")}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`
      :`<div class="empty" style="border:none">No projects yet. Click <b>+ New project</b> to split this client's work up, so you can filter and print one project at a time.</div>`}
     </div>`;
   }
@@ -718,6 +738,9 @@ function renderProjects(a,s,P){
      <div class="tr"><div class="k">Status</div><div style="display:flex;gap:14px;align-items:center">${st(P.status)}<select style="width:auto" onchange="setPF('status',this.value)">${opts}</select></div></div>
      <div class="tr"><div class="k">Next step</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(P.nextStep)}" onchange="setPF('nextStep',this.value)" placeholder="What happens next on this project"><input type="date" value="${esc(P.nextDate)}" onchange="setPF('nextDate',this.value)"></div></div>
      <div class="tr"><div class="k">Deal</div><textarea rows="2" onchange="setPF('deal',this.value)" placeholder="What's quoted, approved, cost and sell">${esc(P.deal)}</textarea></div>
+     <div class="tr"><div class="k">Value</div><div class="pmoney"><input value="${esc(P.amount||"")}" onchange="setPF('amount',String(num(this.value)??'').replace('null',''))" placeholder="One-time $ (sell)"><input value="${esc(P.mrr||"")}" onchange="setPF('mrr',String(num(this.value)??'').replace('null',''))" placeholder="Monthly MSP $"></div></div>
+     ${P.status==="Lost"?`<div class="tr"><div class="k">Why lost</div><div>${esc(P.lostWhy||"Not logged")}${P.lostNote?": "+esc(P.lostNote):""} <button class="link sm" style="visibility:visible" onclick="setPF('status','Lost',true)">Change</button></div></div>`:""}
+     ${P.wonOn?`<div class="tr"><div class="k">Won</div><div>${longDate(P.wonOn)}</div></div>`:""}
     </div></div>
     <div class="hint">Showing only this project below. Anything you add below gets tagged to it. Client Notes are shared across projects.</div>`;
 }
@@ -1169,6 +1192,8 @@ function printBrief(){
 
    ${(()=>{const bs=(data.purchases||[]).filter(b=>b.acct===a.id&&b.status!=="Cancelled"&&(!P||b.p===P.id));return bs.length?`<h2>Purchasing</h2><div class="tbl"><div class="tr head" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>Item</div><div>Vendor</div><div>Status</div><div style="text-align:right">Cost</div><div style="text-align:right">Sell</div></div>${bs.map(b=>`<div class="tr" style="grid-template-columns:minmax(0,1.6fr) 110px 130px 80px 80px"><div>${esc(b.item)}${b.qty>1?` <span style="color:var(--muted)">x${b.qty}</span>`:""}${b.quote?`<div style="font-size:9pt;color:var(--muted)">Quote ${esc(b.quote)}${b.orderNo?" | Order "+esc(b.orderNo):""}</div>`:""}</div><div>${esc(b.vendor||"")}</div><div>${esc(b.status)}</div><div style="text-align:right">${money(lineCost(b))}</div><div style="text-align:right">${money(lineSell(b))}</div></div>`).join("")}</div>`:""})()}
 
+   ${(()=>{const qs=quotes().filter(q=>q.acct===a.id&&q.status!=="Draft"&&(!P||q.p===P.id));return qs.length?`<h2>Quotes</h2><div class="tbl">${qs.map(q=>`<div class="tr" style="grid-template-columns:82px minmax(0,1fr) 150px 80px"><div class="d">${fmt(q.d)}</div><div>${esc(qLabel(q))}${q.why?` <span style="color:var(--muted)">(${esc(q.why)})</span>`:""}</div><div style="text-align:right">${qAmt(q)}</div><div style="text-align:right">${q.status==="Sent"&&q.valid<td?"Expired":esc(q.status)}</div></div>`).join("")}</div>`:""})()}
+
    ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
 
    <h2>Open Questions and Blockers</h2>
@@ -1227,6 +1252,7 @@ function mspPrice(r,ci){const m=msp();const i=ci==null?m.current:ci;return num((
 function mspPlan(id){return (data.msp&&data.msp.clients||[]).find(c=>c.acct===id)}
 function mspPlanMonthly(pl){
   if(pl.override!=null&&pl.override!=="")return num(pl.override);
+  if(pl.billed!=null&&pl.billed!=="")return num(pl.billed);
   const m=msp();return Object.entries(pl.items||{}).reduce((t,[rid,q])=>{const r=m.rows.find(x=>x.id===rid);return t+(r?(mspPrice(r)||0)*q:0)},0);
 }
 function mspPlanText(pl){const m=msp();return Object.entries(pl.items||{}).filter(([,q])=>q>0).map(([rid,q])=>{const r=m.rows.find(x=>x.id===rid);return r?q+" x "+r.desc:""}).filter(Boolean).join(", ")}
@@ -1236,6 +1262,7 @@ function mspPlanBox(a){
   return `<div class="mspplan"><div class="lbl">MSP plan${pl.status?" &#160;|&#160; "+esc(pl.status):""}</div>
    <div style="margin-top:4px"><span class="tot">${money(mo)}/mo</span> &#160;<span style="color:var(--muted)">(${money(mo*12)}/yr)</span> &#160; ${esc(mspPlanText(pl))}</div>
    ${pl.note?`<div class="hint" style="margin-top:4px">${esc(pl.note)}</div>`:""}
+   ${pl.billed?(()=>{const g=mspList(pl)-num(pl.billed);return `<div class="hint" style="margin-top:4px">${pl.contract?"Contract "+esc(pl.contract)+": ":""}billed ${money(num(pl.billed))}/mo vs list ${money(mspList(pl))}/mo${g>0.5?` <span class="why">under by ${money(g)}/mo</span>`:""}${pl.review?" &#160;|&#160; reviewed "+fmt(pl.review):""}</div>`})():""}
    <div style="margin-top:6px"><button class="link" onclick="mspLoad('${a.id}')">Open in calculator</button></div></div>`;
 }
 function renderMsp(){
@@ -1266,6 +1293,8 @@ function renderMsp(){
    </div>
    <div class="add"><input type="text" id="mc-note" placeholder="Note (e.g. Randy's price, what's covered)"><input type="text" id="mc-ovr" placeholder="Agreed $/mo (optional)" style="flex:0 0 190px;min-width:0"><button class="primary" onclick="mspSave()">Save as client plan</button></div>
 
+   ${mspCheckHtml()}
+
    <h2>Client MSP plans</h2>
    <div class="tbl msp">
     <div class="tr head" style="grid-template-columns:200px minmax(0,1fr) 110px 110px 120px 24px"><div>Client</div><div>Devices</div><div class="num">Monthly</div><div class="num">Yearly</div><div>Status</div><div></div></div>
@@ -1286,6 +1315,291 @@ function mspSave(){
 }
 function mspLoad(id){const pl=mspPlan(id);mspCalc={...(pl&&pl.items||{})};mspCalcAcct=id;view="msp";current=null;render();setTimeout(()=>{const n=document.getElementById("mc-note"),o=document.getElementById("mc-ovr");if(pl){if(n)n.value=pl.note||"";if(o)o.value=pl.override||""}mspTot();document.getElementById("mc-acct").scrollIntoView({block:"center"})},0)}
 function mspDelPlan(id){if(!confirm("Delete this client's MSP plan?"))return;const m=msp();m.clients=m.clients.filter(c=>c.acct!==id);touch();render()}
+
+/* ---------- quotes, follow-ups, pipeline, weekly report, win/loss ---------- */
+const QWHY=["Price","Timing","Went with someone else","Doing it themselves","No response","Other"];
+const OPEN_ST=["Upcoming","Quoting","Quoted","Waiting on client","Waiting on us","On hold"];
+let qDraft=null, qAuto=true, qBack=null;
+function quotes(){return data.quotes=data.quotes||[]}
+function qById(id){return quotes().find(q=>q.id===id)}
+function rate(){return num(data.settings&&data.settings.rate)||172}
+function qTot(q){let one=0,mo=0;(q.lines||[]).forEach(l=>{const v=(num(l.qty)||0)*(num(l.price)||0);if(l.k==="msp")mo+=v;else one+=v});return {one,mo}}
+function qShort(q){return q.no?"Quote "+q.no:(q.title?'"'+q.title+'"':"the quote")}
+function qLabel(q){return [q.no?"Quote "+q.no:"Quote",q.title].filter(Boolean).join(" - ")}
+function qAmt(q){const {one,mo}=qTot(q);return [one?money(one):"",mo?money(mo)+"/mo":""].filter(Boolean).join(" + ")||"$0"}
+function firstName(c){const m=String(c||"").trim().match(/^[A-Za-z][A-Za-z'.-]*/);return m?m[0]:""}
+function qFus(q){return (data.todos||[]).filter(t=>t.q===q.id&&!t.done).sort((a,b)=>(a.due||"").localeCompare(b.due||""))}
+function openQuotes(){return quotes().filter(q=>q.status==="Sent").sort((a,b)=>(a.d||"").localeCompare(b.d||""))}
+function moneyNum(v){return String(Math.round(v*100)/100)}
+
+function newQuote(aid,pid){
+  const a=data.accounts.find(x=>x.id===aid);if(!a)return;
+  qDraft={id:"q"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),acct:aid,p:pid||"",d:today(),no:"",title:pid?projName(a,pid):"",to:firstName(a.contact),days:30,
+    lines:[{k:"labor",desc:"Labor",qty:"",price:String(rate())}],status:"Draft",email:""};
+  qAuto=true;qBack={view,current};view="quote";render();window.scrollTo(0,0);
+}
+function editQuote(id){const q=qById(id);if(!q)return;qDraft=snap(q);qAuto=!q.email;qBack={view,current};view="quote";render();window.scrollTo(0,0)}
+function qLeave(){qDraft=null;if(qBack){view=qBack.view;current=qBack.current}else view="dash";qBack=null;render();window.scrollTo(0,0)}
+function qF(k,v){qDraft[k]=v;if(k==="p"&&!qDraft.title){const a=data.accounts.find(x=>x.id===qDraft.acct);qDraft.title=projName(a,v);const el=document.getElementById("qe-title");if(el)el.value=qDraft.title}qRefresh()}
+function qL(i,k,v){qDraft.lines[i][k]=v;qRefresh()}
+function qAdd(k,rid){
+  if(k==="labor")qDraft.lines.push({k,desc:"Labor",qty:"",price:String(rate())});
+  else if(k==="item")qDraft.lines.push({k,desc:"",qty:"1",price:""});
+  else if(k==="msp"){const r=msp().rows.find(x=>x.id===rid);if(!r)return;qDraft.lines.push({k,desc:r.desc.replace(/\s*-\s*includes.*$/i,""),qty:"1",price:String(mspPrice(r)||"")})}
+  render();
+}
+function qDel(i){qDraft.lines.splice(i,1);render()}
+function qEmail(q){
+  const {one,mo}=qTot(q), L=q.lines||[], a=data.accounts.find(x=>x.id===q.acct);
+  const lab=L.filter(l=>l.k==="labor"&&num(l.qty)), it=L.filter(l=>l.k==="item"&&num(l.qty)), ms=L.filter(l=>l.k==="msp"&&num(l.qty));
+  const valid=shiftDay(q.d||today(),num(q.days)||30);
+  const out=[`Hi ${q.to||"there"},`,"",`Thanks for the chance to put this together. Here's the quote for ${q.title||"the work we talked about"}${q.no?" (Quote "+q.no+")":""}.`,""];
+  if(lab.length||it.length){
+    out.push("What's included:");
+    it.forEach(l=>out.push(`- ${l.desc||"Item"}: ${num(l.qty)>1?num(l.qty)+" x "+money(num(l.price))+" = ":""}${money(num(l.qty)*num(l.price))}`));
+    lab.forEach(l=>out.push(`- ${l.desc||"Labor"}: ${num(l.qty)} hr${num(l.qty)===1?"":"s"} at ${money(num(l.price))}/hr = ${money(num(l.qty)*num(l.price))}`));
+    out.push("",`Total: ${money(one)}`,"");
+  }
+  if(ms.length){
+    out.push("Managed Services (monthly):");
+    ms.forEach(l=>out.push(`- ${num(l.qty)} x ${l.desc}: ${money(num(l.price))}/mo each`));
+    out.push("",`Monthly: ${money(mo)}/mo (${money(mo*12)}/yr)`,"");
+  }
+  out.push(`This quote is good through ${longDate(valid)}. If everything looks good, just reply to this email and we'll get it on the schedule. Happy to answer any questions or jump on a quick call.`,"","Thanks,");
+  return out.join("\n");
+}
+function qRefresh(){
+  if(!qDraft)return;const {one,mo}=qTot(qDraft);
+  qDraft.lines.forEach((l,i)=>{const el=document.getElementById("ql-"+i);if(el)el.textContent=money((num(l.qty)||0)*(num(l.price)||0))+(l.k==="msp"?"/mo":"")});
+  const s=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v};
+  s("qt-one",money(one));s("qt-mo",mo?money(mo)+"/mo ("+money(mo*12)+"/yr)":"None");
+  if(qAuto){const el=document.getElementById("qe-email");if(el)el.value=qEmail(qDraft)}
+}
+function renderQuote(){
+  const q=qDraft, a=data.accounts.find(x=>x.id===q.acct);if(!a){qDraft=null;return renderDash()}
+  const ps=projs(a), m=msp();
+  const kinds={labor:"Labor",item:"Hardware / other",msp:"MSP monthly"};
+  const c="grid-template-columns:130px minmax(0,1fr) 90px 110px 120px 24px";
+  return `<div class="eyebrow">${esc(a.name)}</div>
+   <div class="titlerow"><h1>${quotes().some(x=>x.id===q.id)?"Edit quote":"Build a quote"}</h1><div style="display:flex;gap:8px"><button onclick="qLeave()">Cancel</button></div></div>
+   <p class="lead">Add the lines, check the email, copy it into Outlook. <b>Save as sent</b> logs it, sets the project to Quoted and lines up your follow-ups.</p>
+   <div class="snapbox"><div class="tbl snap">
+    <div class="tr"><div class="k">Project</div><select onchange="qF('p',this.value)"><option value="">No project (account level)</option>${ps.map(p=>`<option value="${p.id}" ${p.id===q.p?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>
+    <div class="tr"><div class="k">What it's for</div><input id="qe-title" value="${esc(q.title)}" oninput="qF('title',this.value)" placeholder="e.g. the DMS and archive consolidation"></div>
+    <div class="tr"><div class="k">Quote # / date</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(q.no)}" oninput="qF('no',this.value)" placeholder="OSAS quote number (optional)"><input type="date" value="${esc(q.d)}" onchange="qF('d',this.value||today())"></div></div>
+    <div class="tr"><div class="k">Send to / good for</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(q.to)}" oninput="qF('to',this.value)" placeholder="First name for the greeting"><select onchange="qF('days',+this.value)">${[14,30,45,60].map(n=>`<option value="${n}" ${n===(+q.days||30)?"selected":""}>${n} days</option>`).join("")}</select></div></div>
+   </div></div>
+   <h2>Lines</h2>
+   <div class="tbl msp qlines">
+    <div class="tr head" style="${c}"><div>Type</div><div>Description</div><div class="num">Qty / hrs</div><div class="num">Price</div><div class="num">Line total</div><div></div></div>
+    ${q.lines.map((l,i)=>`<div class="tr" style="${c}"><div style="font-size:13.5px;color:var(--slate);font-weight:600">${kinds[l.k]}</div><input value="${esc(l.desc)}" oninput="qL(${i},'desc',this.value)" placeholder="${l.k==="item"?"e.g. Lenovo 27in AIO":"What the labor covers"}"><input class="pn" value="${esc(l.qty)}" oninput="qL(${i},'qty',this.value)" placeholder="0"><input class="pn" value="${esc(l.price)}" oninput="qL(${i},'price',this.value)" placeholder="$"><div class="num" id="ql-${i}"></div><button class="x" style="visibility:visible" title="Remove line" onclick="qDel(${i})">&#x2715;</button></div>`).join("")||`<div class="empty">No lines yet.</div>`}
+   </div>
+   <div class="add"><button onclick="qAdd('labor')">+ Labor (${money(rate())}/hr)</button><button onclick="qAdd('item')">+ Hardware / other</button>${m.rows.length?`<select onchange="if(this.value){qAdd('msp',this.value)}" style="flex:0 0 260px"><option value="">+ MSP device from price list</option>${m.rows.map(r=>`<option value="${r.id}">${esc(r.desc)} (${money(mspPrice(r)||0).replace(".00","")})</option>`).join("")}</select>`:""}</div>
+   <div class="qtot"><div><div class="t">One-time</div><div class="n" id="qt-one"></div></div><div><div class="t">Monthly</div><div class="n" id="qt-mo"></div></div></div>
+   <h2>Email <span class="filt">${qAuto?"writes itself from the lines":"edited by you"}</span></h2>
+   <textarea id="qe-email" rows="16" style="width:100%;font-family:inherit" oninput="qDraft.email=this.value;qAuto=false">${esc(q.email||qEmail(q))}</textarea>
+   <div class="add"><button onclick="qCopy()">Copy email</button><button class="link" onclick="qAuto=true;qDraft.email='';render()">Rewrite from the lines</button><span style="flex:1"></span><button onclick="qSave(false)">Save draft</button><button class="primary" onclick="qSave(true)">Save as sent</button></div>
+   <div class="hint">Your Outlook signature adds itself, so the email ends at "Thanks,".</div>`;
+}
+function qCopy(){const el=document.getElementById("qe-email");const t=el?el.value:"";(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Email copied. Paste it into Outlook."),()=>{el.select();document.execCommand("copy");toast("Email copied.")})}
+function qSave(sent){
+  const q=qDraft;if(!q)return;
+  q.lines=q.lines.filter(l=>num(l.qty)&&num(l.price)!=null||l.desc&&num(l.qty));
+  if(!q.lines.length){alert("Add at least one line with a quantity and price.");return}
+  if(sent&&!q.title){alert("Add what the quote is for.");return}
+  const el=document.getElementById("qe-email");q.email=el?el.value:qEmail(q);if(qAuto)q.email=qEmail(q);
+  q.valid=shiftDay(q.d,num(q.days)||30);
+  const a=data.accounts.find(x=>x.id===q.acct), P=q.p?projOf(a,q.p):null, old=qById(q.id), wasSent=old&&old.status!=="Draft";
+  if(sent&&!wasSent)q.status="Sent";else if(old)q.status=old.status;
+  const {one,mo}=qTot(q);
+  if(old)Object.keys(old).forEach(k=>delete old[k]);
+  const rec=old?Object.assign(old,q):(quotes().push(q),q);
+  if(sent&&!wasSent){
+    const tag=x=>P?Object.assign(x,{p:P.id}):x;
+    (a.timeline=a.timeline||[]).push(tag({d:q.d,t:`Sent ${qLabel(q)} to ${q.to||"client"}: ${qAmt(q)}. Good through ${fmt(q.valid)}`}));
+    (a.emails=a.emails||[]).push(tag({d:q.d,dir:"Sent",to:q.to||"",subject:qLabel(q),body:q.email}));
+    const step=`Follow up on ${qShort(q)} (sent ${fmt(q.d)})`, d3=shiftDay(q.d,3);
+    if(P){if(!pclosed(P)&&P.status!=="In progress")P.status="Quoted";if(one)P.amount=moneyNum(one);if(mo)P.mrr=moneyNum(mo);P.nextStep=step;P.nextDate=d3}
+    else{a.nextStep=step;a.nextDate=d3;if(!closed(a))a.status="Quoted"}
+    qPlanFus(rec);
+  }else if(P&&!pclosed(P)){if(one)P.amount=moneyNum(one);if(mo)P.mrr=moneyNum(mo)}
+  a.updated=today();qDraft=null;save();
+  if(qBack){view=qBack.view;current=qBack.current;qBack=null}else{view="account";current=a.id}
+  if(P)projSel[a.id]=P.id;render();window.scrollTo(0,0);
+  toast(sent&&!wasSent?"Quote saved as sent. 3 follow-ups are on your To-Do list.":"Quote saved.");
+}
+function qPlanFus(q){
+  const a=data.accounts.find(x=>x.id===q.acct), n=a?a.name:"Client", s=qShort(q), src=qLabel(q)+", sent "+fmt(q.d);
+  const last=q.valid?shiftDay(q.valid,-5):shiftDay(q.d,25);
+  [[shiftDay(q.d,3),`${n}: check in on ${s}. Make sure they got it and ask if they have questions`],
+   [shiftDay(q.d,10),`${n}: follow up on ${s}. Ask if they're ready to move forward`],
+   [last>shiftDay(q.d,10)?last:shiftDay(q.d,20),`${n}: ${s} expires ${fmt(q.valid||shiftDay(q.d,30))}. Last follow-up, ask for a yes or no`]]
+  .forEach(([due,t])=>{const x=newTodo(t,q.acct,q.p,due);x.q=q.id;x.src=src});
+}
+function qCloseFus(q){(data.todos||[]).forEach(t=>{if(t.q===q.id&&!t.done){t.done=true;t.doneOn=today();delete t.hold}})}
+function qWon(id){
+  const q=qById(id);if(!q||!confirm(`Mark ${qLabel(q)} as won?`))return;
+  const a=data.accounts.find(x=>x.id===q.acct), P=q.p?projOf(a,q.p):null, {one,mo}=qTot(q);
+  q.status="Won";q.closedOn=today();qCloseFus(q);
+  (a.timeline=a.timeline||[]).push(Object.assign({d:today(),t:`Won: ${qLabel(q)} (${qAmt(q)})`},P?{p:P.id}:{}));
+  if(P){P.status="In progress";P.wonOn=today();delete P.closedOn;if(one)P.amount=moneyNum(one);if(mo)P.mrr=moneyNum(mo);P.nextStep="Schedule the work";P.nextDate=today()}
+  else{a.nextStep="Schedule the work";a.nextDate=today()}
+  a.updated=today();save();render();toast("Nice. Marked won and cleared its follow-ups.");
+}
+function askWhy(what){
+  const pick=prompt(`Why was ${what} lost?\n\n`+QWHY.map((w,i)=>(i+1)+". "+w).join("\n")+"\n\nType the number.","");
+  if(pick===null)return null;const w=QWHY[(parseInt(pick)||6)-1]||"Other";
+  const note=prompt("Anything to add? (optional, e.g. what they said)","");if(note===null)return null;
+  return {why:w,note:note.trim()};
+}
+function qLost(id){
+  const q=qById(id);if(!q)return;const r=askWhy(qLabel(q));if(!r)return;
+  const a=data.accounts.find(x=>x.id===q.acct), P=q.p?projOf(a,q.p):null;
+  q.status="Lost";q.closedOn=today();q.why=r.why;if(r.note)q.whyNote=r.note;qCloseFus(q);
+  (a.timeline=a.timeline||[]).push(Object.assign({d:today(),t:`Lost: ${qLabel(q)}. Reason: ${r.why}${r.note?" ("+r.note+")":""}`},P?{p:P.id}:{}));
+  if(P){P.status="Lost";P.closedOn=today();P.lostWhy=r.why;if(r.note)P.lostNote=r.note;P.nextStep="";P.nextDate=""}
+  a.updated=today();save();render();toast("Logged as lost: "+esc(r.why));
+}
+function qReopen(id){const q=qById(id);if(!q)return;q.status="Sent";delete q.closedOn;delete q.why;delete q.whyNote;save();render()}
+function qRemove(id){const q=qById(id);if(!q||!confirm(`Delete ${qLabel(q)}? Its open follow-ups go too. The timeline and email log entries stay.`))return;data.todos=(data.todos||[]).filter(t=>!(t.q===id&&!t.done));data.quotes=quotes().filter(x=>x.id!==id);save();render()}
+function qStatus(q){const exp=q.status==="Sent"&&q.valid&&q.valid<today();return `<span class="st st-${(exp?"expired":q.status).toLowerCase()}"><i></i>${exp?"Expired":q.status}</span>`}
+function qRows(list,showAcct){
+  const c=`grid-template-columns:80px minmax(0,1fr) 150px 130px 210px`;
+  return `<div class="tbl"><div class="tr head" style="${c}"><div>Sent</div><div>Quote</div><div class="num" style="text-align:right">Amount</div><div>Status</div><div></div></div>${list.map(q=>{const f=qFus(q)[0];const a=data.accounts.find(x=>x.id===q.acct);return `<div class="tr" style="${c}"><div class="d">${fmt(q.d)}</div><div>${showAcct&&a?`<span class="k" style="cursor:pointer" onclick="goProj('${a.id}','${q.p||"all"}')">${esc(a.name)}</span> &#160;`:""}${esc(qLabel(q))}${q.status==="Sent"?`<div class="hint" style="margin-top:2px">${daysSince(q.d)} days out${f?` &#160;|&#160; next follow-up ${f.due<today()?`<span class="why">${fmt(f.due)}</span>`:fmt(f.due)}`:""} &#160;|&#160; good through ${fmt(q.valid)}</div>`:""}${q.why?`<div class="hint" style="margin-top:2px">Lost: ${esc(q.why)}${q.whyNote?", "+esc(q.whyNote):""}</div>`:""}</div><div style="text-align:right;font-weight:600">${qAmt(q)}</div><div>${qStatus(q)}</div><div class="sbt" style="justify-content:flex-end;margin-top:0">${q.status==="Sent"?`<button class="primary" onclick="qWon('${q.id}')">Won</button><button onclick="qLost('${q.id}')">Lost</button>`:""}${q.status==="Won"||q.status==="Lost"?`<button class="link" onclick="qReopen('${q.id}')">Reopen</button>`:""}<button class="link" onclick="editQuote('${q.id}')">${q.status==="Draft"?"Finish":"Open"}</button><button class="x" style="visibility:visible" title="Delete quote" onclick="qRemove('${q.id}')">&#x2715;</button></div></div>`}).join("")}</div>`;
+}
+function acctQuotes(a,s){
+  const list=quotes().filter(q=>q.acct===a.id&&(s==="all"||q.p===s)).sort((x,y)=>(y.d||"").localeCompare(x.d||""));
+  return `<h2 style="display:flex;justify-content:space-between;align-items:baseline">Quotes${s!=="all"?`<span class="filt" style="margin-right:auto">${esc(projName(a,s))}</span>`:""}<button class="primary" style="font-size:13.5px;padding:5px 12px" onclick="newQuote('${a.id}','${s==="all"?"":s}')">Build quote</button></h2>
+   ${list.length?qRows(list,false):`<div class="empty">No quotes yet. <b>Build quote</b> works out the totals and writes the email for you.</div>`}`;
+}
+
+/* pipeline */
+function allProjs(){const out=[];data.accounts.forEach(a=>projs(a).forEach(p=>out.push({a,p})));return out}
+function pOne(p){return num(p.amount)||0}
+function pMo(p){return num(p.mrr)||0}
+function pWon(p){return p.wonOn||(p.status==="Complete"&&p.closedOn)||""}
+function monthStart(d){return d.slice(0,8)+"01"}
+function weekStart(d){const [y,m,dd]=d.split("-").map(Number);const w=new Date(y,m-1,dd).getDay();return shiftDay(d,-((w+6)%7))}
+function pipeStats(from,to){
+  const ps=allProjs(), td=today();
+  const open=ps.filter(x=>OPEN_ST.includes(x.p.status));
+  const won=ps.filter(x=>{const w=pWon(x.p);return w&&w>=from&&w<=to});
+  const lost=ps.filter(x=>x.p.status==="Lost"&&x.p.closedOn&&x.p.closedOn>=from&&x.p.closedOn<=to);
+  const sum=(l,f)=>l.reduce((t,x)=>t+f(x.p),0);
+  const q90=shiftDay(td,-90), w90=ps.filter(x=>pWon(x.p)>=q90).length, l90=ps.filter(x=>x.p.status==="Lost"&&(x.p.closedOn||"")>=q90).length;
+  return {open,won,lost,openOne:sum(open,pOne),openMo:sum(open,pMo),wonOne:sum(won,pOne),wonMo:sum(won,pMo),rate:w90+l90?Math.round(w90/(w90+l90)*100):null,w90,l90};
+}
+function goPipe(){view="pipe";current=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function renderPipe(){
+  const td=today(), mStats=pipeStats(monthStart(td),td), y=pipeStats(td.slice(0,4)+"-01-01",td);
+  const ps=allProjs();
+  const c="grid-template-columns:minmax(0,1.5fr) 140px 110px 100px 60px minmax(0,1.4fr)";
+  const row=({a,p})=>`<div class="tr" style="${c};cursor:pointer" onclick="goProj('${a.id}','${p.id}')"><div><span class="k">${esc(a.name)}</span><div style="font-size:14px">${esc(p.name)}</div></div><div>${st(p.status)}</div><div class="num" style="text-align:right">${pOne(p)?money(pOne(p)):`<span style="color:var(--muted)">not set</span>`}</div><div class="num" style="text-align:right">${pMo(p)?money(pMo(p))+"/mo":""}</div><div class="d" style="text-align:right" title="Days since the project started">${p.created?daysSince(p.created)+"d":""}</div><div style="font-size:13.5px">${esc(p.nextStep||"")}${p.nextDate?` <span class="${p.nextDate<td?"why":"d"}">${fmt(p.nextDate)}</span>`:""}</div></div>`;
+  const head=`<div class="tr head" style="${c}"><div>Client / project</div><div>Stage</div><div style="text-align:right">One-time</div><div style="text-align:right">Monthly</div><div style="text-align:right">Age</div><div>Next step</div></div>`;
+  const open=OPEN_ST.flatMap(s=>ps.filter(x=>x.p.status===s));
+  const recentWon=ps.filter(x=>pWon(x.p)>=shiftDay(td,-60)).sort((x,y)=>pWon(y.p).localeCompare(pWon(x.p)));
+  const lostAll=ps.filter(x=>x.p.status==="Lost").map(x=>({a:x.a,why:x.p.lostWhy||"",note:x.p.lostNote||"",name:x.p.name,d:x.p.closedOn||""}))
+    .concat(quotes().filter(q=>q.status==="Lost"&&!q.p).map(q=>({a:data.accounts.find(x=>x.id===q.acct),why:q.why||"",note:q.whyNote||"",name:qLabel(q),d:q.closedOn||""}))).filter(x=>x.a);
+  const whyCount={};lostAll.forEach(x=>{const w=x.why||"Not logged";whyCount[w]=(whyCount[w]||0)+1});
+  const maxW=Math.max(1,...Object.values(whyCount));
+  return `<div class="eyebrow">Sales</div>
+   <div class="titlerow"><h1>Pipeline</h1><div style="display:flex;gap:8px"><button onclick="weeklyCopy()">Copy weekly email</button><button class="primary" onclick="weeklyPrint()">Weekly report</button></div></div>
+   <p class="lead">Every open project with a dollar value, what you've won and why deals get lost. Set the One-time and Monthly amounts on each project, or let Build quote fill them in.</p>
+   <div class="sum five">
+    <div><div class="n">${money(mStats.openOne).replace(".00","")}</div><div class="t">Open pipeline</div></div>
+    <div><div class="n">${money(mStats.openMo).replace(".00","")}</div><div class="t">Open MSP / mo</div></div>
+    <div><div class="n">${money(mStats.wonOne).replace(".00","")}</div><div class="t">Won this month${mStats.wonMo?` <span style="color:var(--slate)">+ ${money(mStats.wonMo).replace(".00","")}/mo</span>`:""}</div></div>
+    <div><div class="n">${money(y.wonOne).replace(".00","")}</div><div class="t">Won this year</div></div>
+    <div><div class="n">${mStats.rate==null?"-":mStats.rate+"%"}</div><div class="t">Win rate, 90 days${mStats.rate==null?"":` <span style="color:var(--slate)">${mStats.w90}W ${mStats.l90}L</span>`}</div></div>
+   </div>
+   <h2>Open Quotes</h2>
+   ${openQuotes().length?qRows(openQuotes(),true):`<div class="empty">No quotes out right now. Use <b>Build quote</b> on a client's page.</div>`}
+   <h2>Open projects</h2>
+   <div class="tbl">${head}${open.map(row).join("")||`<div class="empty">No open projects.</div>`}</div>
+   <h2>Won, last 60 days</h2>
+   <div class="tbl">${recentWon.map(x=>`<div class="tr" style="grid-template-columns:80px minmax(0,1fr) 120px 110px;cursor:pointer" onclick="goProj('${x.a.id}','${x.p.id}')"><div class="d">${fmt(pWon(x.p))}</div><div><span class="k">${esc(x.a.name)}</span> &#160;${esc(x.p.name)}</div><div class="num" style="text-align:right">${pOne(x.p)?money(pOne(x.p)):""}</div><div class="num" style="text-align:right">${pMo(x.p)?money(pMo(x.p))+"/mo":""}</div></div>`).join("")||`<div class="empty">Nothing marked won yet. Mark a quote Won, or set a project to In progress.</div>`}</div>
+   <h2>Why we lose</h2>
+   ${lostAll.length?`<div style="border-top:2px solid var(--navy)">${Object.entries(whyCount).sort((a,b)=>b[1]-a[1]).map(([w,n])=>`<div class="bar5"><div>${esc(w)}</div><div class="b"><i style="width:${Math.round(n/maxW*100)}%"></i></div><div class="n">${n}</div></div>`).join("")}</div>
+     <div class="tbl" style="margin-top:12px;border-top:none">${lostAll.sort((x,y)=>(y.d||"").localeCompare(x.d||"")).map(x=>`<div class="tr" style="grid-template-columns:80px minmax(0,1fr)"><div class="d">${fmt(x.d)}</div><div><span class="k">${esc(x.a.name)}</span> &#160;${esc(x.name)}<div class="hint" style="margin-top:2px">${esc(x.why||"No reason logged")}${x.note?": "+esc(x.note):""}</div></div></div>`).join("")}</div>`
+     :`<div class="empty">Nothing lost yet. When a quote or project is lost, you'll be asked why, and the reasons add up here.</div>`}`;
+}
+
+/* weekly report */
+function weekData(){
+  const td=today(), ws=weekStart(td), we=shiftDay(ws,6), nx=shiftDay(td,7);
+  const st=pipeStats(ws,we), all=pipeStats("2000-01-01",td);
+  const sent=quotes().filter(q=>q.status!=="Draft"&&q.d>=ws&&q.d<=we);
+  const touches=[];data.accounts.forEach(a=>(a.timeline||[]).forEach(x=>{if(x.d>=ws&&x.d<=we)touches.push(a.id)}));
+  const stuck=data.accounts.filter(a=>!closed(a)&&flags(a).length).map(a=>({a,why:flags(a).join(", "),step:openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>p.name+": "+p.nextStep).join("; ")||a.nextStep||""}));
+  const upcoming=[];data.accounts.filter(a=>!closed(a)).forEach(a=>{
+    if(!openProjs(a).length&&a.nextDate&&a.nextDate>=td&&a.nextDate<=nx)upcoming.push({a,t:a.nextStep,d:a.nextDate});
+    openProjs(a).forEach(p=>{if(p.nextDate&&p.nextDate>=td&&p.nextDate<=nx)upcoming.push({a,t:p.name+": "+p.nextStep,d:p.nextDate})})});
+  upcoming.sort((x,y)=>x.d.localeCompare(y.d));
+  const msp=mspGaps();
+  return {td,ws,we,st,all,sent,touchCount:touches.length,acctCount:new Set(touches).size,stuck,upcoming,open:openQuotes(),msp};
+}
+function weeklyPrint(){
+  const w=weekData();
+  const kv=(k,v)=>`<div class="tr"><div class="k">${k}</div><div>${v}</div></div>`;
+  const c2="grid-template-columns:minmax(0,1fr) 160px";
+  const list=(rows,empty)=>rows.length?`<div class="tbl">${rows.join("")}</div>`:`<div class="none">${empty}</div>`;
+  const html=`<div class="br">
+   <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc."><div class="lbl">Weekly Report</div></div>
+   <div class="eyebrow">Week of ${longDate(w.ws)}</div>
+   <h1>Sales and Accounts</h1>
+   <div class="sub">Prepared by Brandon Willey, ${longDate(w.td)}</div>
+   <div class="box"><div class="tbl kv">
+    ${kv("Won this week",money(w.st.wonOne)+(w.st.wonMo?" + "+money(w.st.wonMo)+"/mo":"")+` <span style="color:var(--muted)">(${w.st.won.length} project${w.st.won.length===1?"":"s"})</span>`)}
+    ${kv("Quotes sent",w.sent.length+(w.sent.length?" &#160;<span style='color:var(--muted)'>"+money(w.sent.reduce((t,q)=>t+qTot(q).one,0))+" one-time"+(w.sent.some(q=>qTot(q).mo)?" + "+money(w.sent.reduce((t,q)=>t+qTot(q).mo,0))+"/mo":"")+"</span>":""))}
+    ${kv("Open pipeline",money(w.all.openOne)+(w.all.openMo?" + "+money(w.all.openMo)+"/mo MSP":"")+` <span style="color:var(--muted)">(${w.all.open.length} open projects, ${w.open.length} quotes out)</span>`)}
+    ${kv("Win rate, 90 days",w.all.rate==null?"Not enough yet":w.all.rate+"% ("+w.all.w90+" won, "+w.all.l90+" lost)")}
+    ${kv("Client activity",w.touchCount+" logged touches across "+w.acctCount+" accounts")}
+    ${w.msp.gap>0?kv("MSP contracts",money(w.msp.gap)+"/mo under the current price list across "+w.msp.under+" client"+(w.msp.under===1?"":"s")+" ("+money(w.msp.gap*12)+"/yr)"):""}
+   </div></div>
+   <h2>Won</h2>${list(w.st.won.map(x=>`<div class="tr" style="${c2}"><div><b>${esc(x.a.name)}</b> &#160;${esc(x.p.name)}</div><div style="text-align:right">${[pOne(x.p)?money(pOne(x.p)):"",pMo(x.p)?money(pMo(x.p))+"/mo":""].filter(Boolean).join(" + ")}</div></div>`),"Nothing closed this week.")}
+   <h2>Quotes Sent</h2>${list(w.sent.map(q=>`<div class="tr" style="${c2}"><div><b>${esc(acctName(q.acct))}</b> &#160;${esc(qLabel(q))}</div><div style="text-align:right">${qAmt(q)}</div></div>`),"No new quotes this week.")}
+   <h2>Quotes Out</h2>${list(w.open.map(q=>`<div class="tr" style="${c2}"><div><b>${esc(acctName(q.acct))}</b> &#160;${esc(qLabel(q))} <span style="color:var(--muted)">sent ${fmt(q.d)}, ${daysSince(q.d)} days</span></div><div style="text-align:right">${qAmt(q)}</div></div>`),"None.")}
+   ${w.st.lost.length?`<h2>Lost</h2>${list(w.st.lost.map(x=>`<div class="tr" style="${c2}"><div><b>${esc(x.a.name)}</b> &#160;${esc(x.p.name)} <span style="color:var(--muted)">${esc(x.p.lostWhy||"")}${x.p.lostNote?": "+esc(x.p.lostNote):""}</span></div><div style="text-align:right">${pOne(x.p)?money(pOne(x.p)):""}</div></div>`),"")}`:""}
+   <h2>Stuck or Overdue</h2>${list(w.stuck.map(x=>`<div class="tr" style="${c2}"><div><b>${esc(x.a.name)}</b> &#160;${esc(x.step)}</div><div style="text-align:right;color:var(--muted)">${esc(x.why)}</div></div>`),"Nothing stuck.")}
+   <h2>Next 7 Days</h2>${list(w.upcoming.map(x=>`<div class="tr" style="grid-template-columns:90px minmax(0,1fr)"><div class="d">${weekday(x.d).slice(0,3)} ${fmt(x.d)}</div><div><b>${esc(x.a.name)}</b> &#160;${esc(x.t)}</div></div>`),"Nothing scheduled.")}
+   <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+  </div>`;
+  doPrint(html,"Weekly Report - Brandon Willey - "+w.ws);
+}
+function weeklyCopy(){
+  const w=weekData(), L=[];
+  L.push("Hi Colin and Randy,","",`Here's where things stand for the week of ${longDate(w.ws)}.`,"");
+  L.push(`Won this week: ${money(w.st.wonOne)}${w.st.wonMo?" + "+money(w.st.wonMo)+"/mo":""}`);
+  w.st.won.forEach(x=>L.push(`- ${x.a.name}: ${x.p.name}${pOne(x.p)?" ("+money(pOne(x.p))+")":""}`));
+  L.push("",`Quotes sent: ${w.sent.length}`);w.sent.forEach(q=>L.push(`- ${acctName(q.acct)}: ${qLabel(q)} (${qAmt(q)})`));
+  L.push("",`Open pipeline: ${money(w.all.openOne)}${w.all.openMo?" + "+money(w.all.openMo)+"/mo MSP":""} across ${w.all.open.length} projects`);
+  if(w.open.length){L.push(`Quotes out (${w.open.length}):`);w.open.forEach(q=>L.push(`- ${acctName(q.acct)}: ${qLabel(q)} (${qAmt(q)}), sent ${fmt(q.d)}`))}
+  if(w.st.lost.length){L.push("","Lost:");w.st.lost.forEach(x=>L.push(`- ${x.a.name}: ${x.p.name} (${x.p.lostWhy||"no reason logged"}${x.p.lostNote?", "+x.p.lostNote:""})`))}
+  if(w.stuck.length){L.push("","Needs a push:");w.stuck.forEach(x=>L.push(`- ${x.a.name}: ${x.step||"no next step"} (${x.why})`))}
+  if(w.msp.gap>0)L.push("",`MSP contracts: ${money(w.msp.gap)}/mo (${money(w.msp.gap*12)}/yr) under the current price list across ${w.msp.under} client${w.msp.under===1?"":"s"}. Worth a look at renewal.`);
+  if(w.upcoming.length){L.push("","Next week:");w.upcoming.forEach(x=>L.push(`- ${weekday(x.d).slice(0,3)} ${fmt(x.d)}: ${x.a.name}, ${x.t}`))}
+  L.push("","Let me know if you have any questions.","","Thanks,");
+  const t=L.join("\n");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Weekly email copied. Paste it into Outlook."),()=>prompt("Copy this:",t));
+}
+
+/* MSP contract check */
+function mspList(pl){const m=msp();return Object.entries(pl.items||{}).reduce((t,[rid,q])=>{const r=m.rows.find(x=>x.id===rid);return t+(r?(mspPrice(r)||0)*q:0)},0)}
+function mspGaps(){let gap=0,under=0,due=0;(data.msp&&data.msp.clients||[]).forEach(pl=>{const b=num(pl.billed);if(b!=null&&pl.status!=="Declined"){const g=mspList(pl)-b;if(g>0.5){gap+=g;under++}}if(pl.status==="Signed"&&(!pl.review||daysSince(pl.review)>90))due++});return {gap,under,due}}
+function mspC(acct,k,v){const pl=mspPlan(acct);if(!pl)return;v=String(v||"").trim();if(k==="billed")v=v===""?"":String(num(v)??v);if(v)pl[k]=v;else delete pl[k];touch();render()}
+function mspReviewed(acct){const pl=mspPlan(acct);if(!pl)return;pl.review=today();const a=data.accounts.find(x=>x.id===acct);if(a){(a.timeline=a.timeline||[]).push({d:today(),t:"MSP contract review done"+(pl.contract?" (contract "+pl.contract+")":"")});a.updated=today()}save();render();toast("Review logged. Next one is due in 90 days.")}
+function mspCheckHtml(){
+  const m=msp(), g=mspGaps();
+  const plans=m.clients.map(pl=>({pl,a:data.accounts.find(x=>x.id===pl.acct)})).filter(x=>x.a&&x.pl.status!=="Declined");
+  const c="grid-template-columns:190px 110px 110px 110px minmax(0,1fr) 150px";
+  return `<h2>Contract check</h2>
+   <p class="hint" style="margin:-4px 0 10px">What each client is billed against the current price list for the devices on their plan. Enter the billed amount and contract # from OSAS. Reviews are due every 90 days for signed clients.</p>
+   ${g.gap>0||g.due?`<div class="note warn" style="margin:0 0 10px">${g.gap>0?`<b>${money(g.gap)}/mo (${money(g.gap*12)}/yr)</b> under list across ${g.under} client${g.under===1?"":"s"}. `:""}${g.due?`<b>${g.due}</b> review${g.due===1?"":"s"} due.`:""}</div>`:""}
+   <div class="tbl msp"><div class="tr head" style="${c}"><div>Client</div><div>Contract #</div><div class="num">Billed /mo</div><div class="num">List /mo</div><div>Check</div><div>Last review</div></div>
+   ${plans.map(({pl,a})=>{const list=mspList(pl), b=num(pl.billed), gap=b==null?null:list-b, rv=pl.review, rdue=pl.status==="Signed"&&(!rv||daysSince(rv)>90);
+     const chk=[];if(!Object.keys(pl.items||{}).length)chk.push("No devices on the plan");if(b==null)chk.push(`<span style="color:var(--muted)">Enter what OSAS bills</span>`);else if(gap>0.5)chk.push(`<span class="why">Under list ${money(gap)}/mo (${money(gap*12)}/yr)</span>`);else if(gap<-0.5)chk.push(`Over list ${money(-gap)}/mo`);else chk.push("Matches list");if(pl.override&&b!=null&&Math.abs(num(pl.override)-b)>0.5)chk.push("Agreed price "+money(num(pl.override))+" differs from billed");
+     return `<div class="tr" style="${c}"><div class="k" style="cursor:pointer" onclick="go('${a.id}')">${esc(a.name)}<div class="hint" style="margin-top:2px;font-weight:400">${esc(pl.status||"Pitched")}</div></div><input value="${esc(pl.contract||"")}" onchange="mspC('${a.id}','contract',this.value)" placeholder="#"><input class="pn" value="${esc(pl.billed||"")}" onchange="mspC('${a.id}','billed',this.value)" placeholder="$"><div class="num">${money(list)}</div><div style="font-size:13.5px">${chk.join("<br>")}</div><div style="font-size:13.5px">${rv?fmt(rv):"Never"}${rdue?` <span class="why">due</span>`:""}<div><button class="link" style="padding:0;font-size:12.5px" onclick="mspReviewed('${a.id}')">Mark reviewed today</button></div></div></div>`}).join("")||`<div class="empty">No client plans yet.</div>`}
+   </div>`;
+}
 
 /* ---------- email log ---------- */
 let emOpen=new Set(), emForm=false;
