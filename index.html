@@ -384,25 +384,70 @@ function save(){
 }
 let lastMod=0;
 async function fileMod(){try{return (await fileHandle.getFile()).lastModified}catch(e){return 0}}
+let base=null; // the file's contents as of the last load or save; used to merge outside changes
+function snap(x){return JSON.parse(JSON.stringify(x))}
+function J(x){return JSON.stringify(x)}
+const MKEY={accounts:"id",projects:"id",todos:"id",daily:"id",purchases:"id",rows:"id",clients:"acct"};
+// Three-way merge: keep every change made in the app since base, on top of the newer file.
+function merge3(b,l,f,key){
+  if(J(l)===J(b))return f;
+  if(J(f)===J(b))return l;
+  if(Array.isArray(l)&&Array.isArray(f)){
+    const bb=Array.isArray(b)?b:[], k=MKEY[key];
+    if(k&&l.every(x=>x&&typeof x==="object"&&x[k]!=null)){
+      const bm=new Map(bb.map(x=>[x[k],x])), lm=new Map(l.map(x=>[x[k],x]));
+      const out=[];
+      f.forEach(x=>{const id=x[k];
+        if(bm.has(id)&&!lm.has(id))return;           // deleted in the app
+        if(lm.has(id))out.push(bm.has(id)?merge3(bm.get(id),lm.get(id),x):lm.get(id));
+        else out.push(x)});
+      const have=new Set(f.map(x=>x[k]));
+      l.forEach(x=>{if(!have.has(x[k])&&!bm.has(x[k]))out.push(x)});   // added in the app
+      return out;
+    }
+    const out=f.slice(), take=(js)=>{const i=out.findIndex(x=>J(x)===js);if(i>=0)return i;return -1};
+    if(bb.length===l.length){
+      l.forEach((x,i)=>{if(J(x)!==J(bb[i])){const at=take(J(bb[i]));if(at>=0)out[at]=x;else out.push(x)}});
+      return out;
+    }
+    const lc=l.map(J), bc=bb.map(J);
+    bc.forEach(js=>{const li=lc.indexOf(js);if(li>=0)lc.splice(li,1);else{const at=take(js);if(at>=0)out.splice(at,1)}});
+    l.forEach(x=>{const js=J(x);const bi=bc.indexOf(js);if(bi>=0)bc.splice(bi,1);else out.push(x)});
+    return out;
+  }
+  if(l&&f&&typeof l==="object"&&typeof f==="object"&&!Array.isArray(l)&&!Array.isArray(f)){
+    const bo=b&&typeof b==="object"?b:{}, out={...f};
+    new Set([...Object.keys(l),...Object.keys(bo)]).forEach(k=>{
+      if(!(k in l)){if(k in bo&&J(bo[k])===J(f[k]))delete out[k];return}
+      out[k]=merge3(bo[k],l[k],f[k],k)});
+    return out;
+  }
+  return l;
+}
 async function writeFile(){
   if(!fileHandle)return;
   try{
     const m=await fileMod();
+    let merged=false;
     if(lastMod&&m&&m>lastMod+1000){
-      if(confirm("The data file was changed outside the app (for example by Claude).\n\nOK: load the newer file. Your last change here is dropped.\nCancel: keep what's here and save over the file.")){await reloadFile(true);return}
+      const fresh=JSON.parse(await (await fileHandle.getFile()).text());
+      if(fresh&&fresh.accounts){data=base?merge3(base,data,fresh):data;merged=true}
     }
-    const w=await fileHandle.createWritable();await w.write(JSON.stringify(data,null,2));await w.close();
-    lastMod=await fileMod();setFileStatus(true);
+    const str=JSON.stringify(data,null,2);
+    const w=await fileHandle.createWritable();await w.write(str);await w.close();
+    lastMod=await fileMod();base=JSON.parse(str);setFileStatus(true);
+    if(merged){try{localStorage.setItem(CACHE_KEY,J(data))}catch(e){}render();toast("The file had newer changes (probably from Claude). Kept both.")}
   }
   catch(e){setFileStatus(false,"Couldn't save. Click Open data file.")}
 }
 async function reloadFile(quiet){
   if(!fileHandle){connectFile();return}
   try{
-    clearTimeout(saveTimer);
     const f=await fileHandle.getFile();const parsed=JSON.parse(await f.text());
     if(!parsed.accounts)throw new Error("bad");
-    data=parsed;lastMod=f.lastModified;editNote=null;
+    const pending=base&&J(data)!==J(base);
+    if(pending){clearTimeout(saveTimer);data=merge3(base,data,parsed);lastMod=f.lastModified;base=parsed;editNote=null;await writeFile()}
+    else{clearTimeout(saveTimer);data=parsed;lastMod=f.lastModified;base=snap(parsed);editNote=null}
     try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
     setFileStatus(true,"Reloaded from "+fileHandle.name);render();
     setTimeout(()=>{if(fileHandle)setFileStatus(true)},2500);
@@ -427,7 +472,7 @@ async function connectFile(){
     if((await h.requestPermission({mode:"readwrite"}))!=="granted")return;
     const parsed=JSON.parse(await (await h.getFile()).text());
     if(!parsed.accounts)throw new Error("bad");
-    fileHandle=h;pendingHandle=null;data=parsed;lastMod=(await h.getFile()).lastModified;await rememberHandle(h);
+    fileHandle=h;pendingHandle=null;data=parsed;base=snap(parsed);lastMod=(await h.getFile()).lastModified;await rememberHandle(h);
     try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
     setFileStatus(true);render();
   }catch(e){if(e.name!=="AbortError")alert("That file isn't an RCG Tracker data file.")}
@@ -446,7 +491,7 @@ async function reconnect(){
   try{
     if((await pendingHandle.requestPermission({mode:"readwrite"}))!=="granted")return;
     const parsed=JSON.parse(await (await pendingHandle.getFile()).text());
-    fileHandle=pendingHandle;pendingHandle=null;data=parsed;lastMod=(await fileHandle.getFile()).lastModified;
+    fileHandle=pendingHandle;pendingHandle=null;data=parsed;base=snap(parsed);lastMod=(await fileHandle.getFile()).lastModified;
     try{localStorage.setItem(CACHE_KEY,JSON.stringify(data))}catch(e){}
     setFileStatus(true);render();
   }catch(e){alert("Couldn't reopen the data file. Click Open data file and pick it again.")}
@@ -1300,7 +1345,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   if(h){
     try{
       if((await h.queryPermission({mode:"readwrite"}))==="granted"){
-        const f=await h.getFile();data=JSON.parse(await f.text());lastMod=f.lastModified;fileHandle=h;setFileStatus(true);
+        const f=await h.getFile();data=JSON.parse(await f.text());base=snap(data);lastMod=f.lastModified;fileHandle=h;setFileStatus(true);
       }else{pendingHandle=h}
     }catch(e){pendingHandle=h}
     render();
