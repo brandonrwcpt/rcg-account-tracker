@@ -270,6 +270,7 @@ ul.prep b{color:var(--navy)}
 .todo .tr{grid-template-columns:22px minmax(0,1fr) 150px 24px;align-items:start}
 .todo .tr.done .tt{color:var(--muted);text-decoration:line-through}
 .todo .tt{font-weight:600;color:var(--navy);line-height:1.4}
+.tnum{display:inline-block;min-width:30px;margin-right:8px;font-weight:700;font-size:12.5px;color:var(--slate);letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .todo .src{font-size:13px;color:var(--muted);margin-top:2px}
 .todo .meta2{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 0;align-items:center}
 .todo .meta2 .tag:first-child{margin-left:0}
@@ -530,6 +531,7 @@ function nav(){
 }
 
 function render(){
+  if(data&&numberTodos()&&fileHandle)save();
   if(view==="msp")setTimeout(()=>{if(view==="msp")mspTot()},0);
   if(view==="quote")setTimeout(qRefresh,0);
   const app=document.getElementById("app");
@@ -764,8 +766,8 @@ function renderSearch(q){
     (a.notes||[]).forEach(x=>check("Client note",x.t,x.d));
   }
   for(const t of (data.todos||[])){
-    const txt=t.t+(t.src?" / "+t.src:"");
-    if(txt.toLowerCase().includes(ql))hits.push({todo:t,sec:"To-Do"+(t.done?" (done)":""),text:txt,d:t.due||t.added});
+    const txt=(t.n?"#"+t.n+" ":"")+t.t+(t.src?" / "+t.src:"");
+    if(txt.toLowerCase().includes(ql)||(t.n&&/^#?\d+$/.test(ql.trim())&&t.n===parseInt(ql.replace("#",""),10)))hits.push({todo:t,sec:"To-Do"+(t.done?" (done)":""),text:txt,d:t.due||t.added});
   }
   for(const e of (data.daily||[])){
     const txt=e.t+((e.notes||[]).length?" / "+e.notes.map(n=>n.t).join(" / "):"");
@@ -885,6 +887,16 @@ function holdTodo(id,h){
   save();render();
 }
 function markDone(id){const t=todoById(id);t.done=true;t.doneOn=today();delete t.hold;delete t.holdOn;save();render()}
+// Every to-do gets a permanent number (n) so Brandon can say "#12". Never reused. Fixes gaps and duplicates from outside edits.
+function numberTodos(){
+  const all=data&&data.todos;if(!all||!all.length)return false;
+  let max=0,changed=false;const seen=new Set();
+  all.forEach(t=>{if(Number.isInteger(t.n)&&t.n>0)max=Math.max(max,t.n)});
+  all.forEach(t=>{if(Number.isInteger(t.n)&&t.n>0&&!seen.has(t.n)){seen.add(t.n);return}t.n=++max;seen.add(t.n);changed=true});
+  return changed;
+}
+function tnum(t){return t&&t.n?`<span class="tnum" title="To-do #${t.n}">#${t.n}</span>`:""}
+function todoByNum(n){return (data.todos||[]).find(t=>t.n===n)}
 function todoById(id){return (data.todos||[]).find(t=>t.id===id)}
 function sortTodos(list){return [...list].sort((a,b)=>(b.pri==="High")-(a.pri==="High")||(a.due||"9999").localeCompare(b.due||"9999")||(a.added||"").localeCompare(b.added||""))}
 function todoRow(t,compact){
@@ -893,9 +905,9 @@ function todoRow(t,compact){
   const where=a?`<span class="tag" title="Change client or project" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">${esc(a.name)}${pn?" / "+esc(pn):""}</span>`
     :`<span class="tag ghost" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">+ Client / project</span>`;
   const goA=a?` <a class="sm" style="font-size:12.5px;cursor:pointer;margin-left:6px" onclick="event.stopPropagation();goProj('${a.id}','${t.p||"all"}')">Go to client</a>`:"";
-  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}${t.u?` <a class="mail" title="Open the email" onclick="event.preventDefault();openTodoLink('${t.id}')">&#9993;</a>`:""}</div>${a?`<div class="meta2">${where}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
+  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${tnum(t)}${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}${t.u?` <a class="mail" title="Open the email" onclick="event.preventDefault();openTodoLink('${t.id}')">&#9993;</a>`:""}</div>${a?`<div class="meta2">${where}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
   return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
-   <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
+   <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${tnum(t)}${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
     ${t.src||t.u?`<div class="src">${t.u?`<a class="mail" onclick="openTodoLink('${t.id}')" title="Open the email in Outlook">&#9993; ${esc(t.src||"Open email")}</a>`:esc(t.src)}</div>`:""}
     <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div>
     ${t.hold&&!t.done?`<div class="held">${t.hold==="paused"?"Paused":"Moved to Later"}${t.holdOn?" "+fmt(t.holdOn):""}${t.holdWhy?": "+esc(t.holdWhy):""}</div>`:""}
@@ -950,7 +962,7 @@ function fillProjSel(){
 function newTodo(t,acct,p,due){
   const x={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t,added:today(),done:false};
   if(acct)x.acct=acct;if(p)x.p=p;if(due)x.due=due;
-  (data.todos=data.todos||[]).push(x);return x;
+  (data.todos=data.todos||[]).push(x);numberTodos();return x;
 }
 function addTodo(){
   const el=document.getElementById("td-t"),t=el.value.trim();if(!t){el.focus();return}
@@ -1194,7 +1206,7 @@ function printBrief(){
 
    ${(()=>{const qs=quotes().filter(q=>q.acct===a.id&&q.status!=="Draft"&&(!P||q.p===P.id));return qs.length?`<h2>Quotes</h2><div class="tbl">${qs.map(q=>`<div class="tr" style="grid-template-columns:82px minmax(0,1fr) 150px 80px"><div class="d">${fmt(q.d)}</div><div>${esc(qLabel(q))}${q.why?` <span style="color:var(--muted)">(${esc(q.why)})</span>`:""}</div><div style="text-align:right">${qAmt(q)}</div><div style="text-align:right">${q.status==="Sent"&&q.valid<td?"Expired":esc(q.status)}</div></div>`).join("")}</div>`:""})()}
 
-   ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
+   ${(()=>{const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));return tds.length?`<h2>On Our Plate</h2><div class="tbl">${tds.map(t=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr) 90px"><div style="color:var(--slate)">&#9633;</div><div>${t.n?"#"+t.n+" ":""}${esc(t.t)}${!P&&t.p&&projName(a,t.p)?` <span class="ptag" style="cursor:default">${esc(projName(a,t.p))}</span>`:""}</div><div class="d" style="text-align:right">${t.due?"Due "+fmt(t.due):""}</div></div>`).join("")}</div>`:""})()}
 
    <h2>Open Questions and Blockers</h2>
    ${qOpen.length?`<div class="tbl">${qOpen.map(x=>`<div class="tr" style="grid-template-columns:18px minmax(0,1fr)"><div style="color:var(--slate)">&#9633;</div><div>${esc(x.t)}${tagged(x)}</div></div>`).join("")}</div>`:`<div class="none">Nothing open.</div>`}
