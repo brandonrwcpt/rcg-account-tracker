@@ -263,6 +263,18 @@ ul.prep b{color:var(--navy)}
 .nexta{font-size:12.5px;font-weight:700;color:var(--red);margin-top:3px}
 #toast{display:none;position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;font-size:15px;z-index:99;max-width:560px}
 @media print{#toast{display:none!important}}
+/* how-to */
+.howto .tr{grid-template-columns:minmax(0,1fr) 180px 110px;align-items:center;cursor:pointer}
+.howto .tr.head{cursor:default}
+.sopbox h3{margin-top:20px}
+.sopbox ul.prep a{color:var(--navy);text-decoration:underline;cursor:pointer;overflow-wrap:anywhere;white-space:nowrap}
+.howto-bar button{white-space:nowrap}
+.sopsec{border-top:1px solid var(--rule);padding-top:10px;margin-top:12px}
+.sopsec input{width:100%;font-weight:700}
+.sopsec textarea{width:100%;font-family:inherit;font-size:14.5px;line-height:1.5;margin-top:6px}
+a.sopl{font-size:12.5px;font-weight:700;color:var(--slate);margin-left:8px;cursor:pointer;white-space:nowrap}
+a.sopl:hover{color:var(--navy)}
+.br .sopbox{border:none;padding:0}
 /* to-do */
 .tacts{display:flex;gap:6px;margin-top:8px}
 .tacts button{padding:4px 12px;font-size:13.5px}
@@ -402,7 +414,7 @@ async function fileMod(){try{return (await fileHandle.getFile()).lastModified}ca
 let base=null; // the file's contents as of the last load or save; used to merge outside changes
 function snap(x){return JSON.parse(JSON.stringify(x))}
 function J(x){return JSON.stringify(x)}
-const MKEY={accounts:"id",quotes:"id",projects:"id",todos:"id",daily:"id",purchases:"id",rows:"id",clients:"acct"};
+const MKEY={accounts:"id",quotes:"id",projects:"id",todos:"id",daily:"id",purchases:"id",sops:"id",rows:"id",clients:"acct"};
 // Three-way merge: keep every change made in the app since base, on top of the newer file.
 function merge3(b,l,f,key){
   if(J(l)===J(b))return f;
@@ -526,7 +538,7 @@ function goTodo(){view="todo";current=null;document.getElementById("q").value=""
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="pipe"?"on":""}" onclick="goPipe()">Pipeline${openQuotes().length?` <span class="count">${openQuotes().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><span class="sep"></span>`+
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="pipe"?"on":""}" onclick="goPipe()">Pipeline${openQuotes().length?` <span class="count">${openQuotes().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><a class="${view==="howto"?"on":""}" onclick="goHowto()">How-To</a><span class="sep"></span>`+
    [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
 }
 
@@ -544,7 +556,7 @@ function render(){
   const q=document.getElementById("q").value.trim();
   let html=nav();
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
-  html+= q?renderSearch(q):(view==="quote"&&qDraft?renderQuote():view==="pipe"?renderPipe():view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  html+= q?renderSearch(q):(view==="quote"&&qDraft?renderQuote():view==="pipe"?renderPipe():view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="howto"?renderHowto():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
 }
 
@@ -769,6 +781,10 @@ function renderSearch(q){
     const txt=(t.n?"#"+t.n+" ":"")+t.t+(t.src?" / "+t.src:"");
     if(txt.toLowerCase().includes(ql)||(t.n&&/^#?\d+$/.test(ql.trim())&&t.n===parseInt(ql.replace("#",""),10)))hits.push({todo:t,sec:"To-Do"+(t.done?" (done)":""),text:txt,d:t.due||t.added});
   }
+  for(const h of sops()){
+    const txt=h.title+" / "+(h.sections||[]).map(x=>x.h+": "+x.t).join(" / ");
+    if(txt.toLowerCase().includes(ql))hits.push({sop:h,sec:"How-To",text:h.title,d:h.updated});
+  }
   for(const e of (data.daily||[])){
     const txt=e.t+((e.notes||[]).length?" / "+e.notes.map(n=>n.t).join(" / "):"");
     if(txt.toLowerCase().includes(ql))hits.push({daily:e,sec:"Daily "+e.type,text:txt,d:e.d});
@@ -777,8 +793,94 @@ function renderSearch(q){
   return `<div class="eyebrow">Search</div><h1>${hits.length} result${hits.length===1?"":"s"} for "${esc(q)}"</h1>
    <div class="tbl click" style="margin-top:22px">
     <div class="tr head" style="${cols}"><div>Account</div><div>Section</div><div>Entry</div></div>
-    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.todo?`goTodo()`:h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.todo?(acctName(h.todo.acct)?esc(acctName(h.todo.acct)):"My To-Do"):h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
+    ${hits.map(h=>`<div class="tr" style="${cols}" onclick="${h.sop?`goHowto('${h.sop.id}')`:h.todo?`goTodo()`:h.daily?`goDaily('${h.daily.d}')`:`go('${h.a.id}')`}"><div class="k">${h.sop?"How-To":h.todo?(acctName(h.todo.acct)?esc(acctName(h.todo.acct)):"My To-Do"):h.daily?(acctName(h.daily.acct)?esc(acctName(h.daily.acct)):"Daily Notes"):esc(h.a.name)}</div><div class="d">${h.sec}${h.d?"<br>"+fmt(h.d):""}</div><div>${esc(h.text).replace(rx,"<mark>$1</mark>")}</div></div>`).join("")||`<div class="empty">Nothing found.</div>`}
    </div>`;
+}
+
+/* ---------- how-to (SOPs) ---------- */
+// Step-by-step reference for things that don't come up often. Content lives only in the data file.
+let howSel=null, howEdit=null;
+function sops(){return data.sops||[]}
+function sopById(id){return sops().find(x=>x.id===id)}
+function goHowto(id){view="howto";current=null;howSel=id||null;howEdit=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
+function sopKeys(h){return String(h.keys||"").split(",").map(k=>k.trim().toLowerCase()).filter(k=>k.length>2)}
+function sopFor(text){const t=String(text||"").toLowerCase();return sops().filter(h=>sopKeys(h).some(k=>t.includes(k)))}
+function sopLinks(text){return sopFor(text).map(h=>`<a class="sopl" title="Open the How-To: ${esc(h.title)}" onclick="event.stopPropagation();goHowto('${h.id}')">&#9656; How-To</a>`).join("")}
+function sopLine(l){
+  const urls=[];const keep=l.replace(/https?:\/\/[^\s)]+/g,u=>{urls.push(u);return "\u0001"+(urls.length-1)+"\u0001"});
+  let h=prepLine(keep);
+  return h.replace(/\u0001(\d+)\u0001/g,(m,i)=>{const u=urls[+i];const lbl=/outlook\.cloud\.microsoft|outlook\.office/i.test(u)?"&#9993; Open the email":esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""));return `<a onclick="window.open('${esc(u)}','_blank','noopener')">${lbl}</a>`});
+}
+function sopList(text){
+  const lines=String(text||"").split("\n").filter(l=>l.trim());
+  if(!lines.length)return "";
+  let html="<ul class='prep'>",open=false;
+  lines.forEach(l=>{
+    const sub=/^(\s{2,}|\t|-\s)/.test(l), t=l.replace(/^\s*-?\s*/,"").replace(/^[•*]\s*/,"");
+    if(sub){if(!open){html+="<ul>";open=true}html+=`<li>${sopLine(t)}</li>`}
+    else{if(open){html+="</ul>";open=false}html+=(html.endsWith("<ul class='prep'>")?"":"</li>")+`<li>${sopLine(t)}`}
+  });
+  if(open)html+="</ul>";
+  return html+"</li></ul>";
+}
+function sopBody(h){return (h.sections||[]).filter(x=>(x.t||"").trim()).map(x=>`<h3>${esc(x.h||"")}</h3>${sopList(x.t)}`).join("")}
+function renderHowto(){
+  if(howEdit)return sopForm(howEdit==="new"?null:sopById(howEdit));
+  const h=howSel&&sopById(howSel);
+  if(h){
+    const used=[...(data.purchases||[]).filter(b=>!["Billed to client","Cancelled"].includes(b.status)&&sopFor(b.item+" "+(b.notes||"")).includes(h)).map(b=>({t:b.item,a:b.acct,k:"Purchase",go:"goBuy()"})),
+      ...openTodos().filter(t=>sopFor(t.t).includes(h)).map(t=>({t:(t.n?"#"+t.n+" ":"")+t.t,a:t.acct,k:"To-Do",go:"goTodo()"}))];
+    return `<div class="eyebrow">How-To${h.cat?" &#160;|&#160; "+esc(h.cat):""}</div>
+     <div class="titlerow"><h1>${esc(h.title)}</h1><div class="howto-bar" style="display:flex;gap:6px;flex-shrink:0"><button onclick="goHowto()">All how-tos</button><button onclick="howEdit='${h.id}';render()">Edit</button><button onclick="printSop('${h.id}',true)">Save as PDF</button><button class="primary" onclick="printSop('${h.id}')">Print</button></div></div>
+     <p class="lead">${h.updated?"Last updated "+fmt(h.updated)+". ":""}Edit it whenever you learn something new so it's right next time.</p>
+     ${used.length?`<div class="note"><b>Open right now:</b> ${used.map(u=>`<a style="cursor:pointer;text-decoration:underline" onclick="${u.go}">${esc(u.k)}: ${esc(u.t)}${u.a&&acctName(u.a)?" ("+esc(acctName(u.a))+")":""}</a>`).join(" &#160;|&#160; ")}</div>`:""}
+     <div class="prepbox sopbox">${sopBody(h)||`<div class="empty">Nothing written yet. <button class="link" onclick="howEdit='${h.id}';render()">Add steps</button></div>`}</div>`;
+  }
+  const list=[...sops()].sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.title.localeCompare(b.title));
+  return `<div class="eyebrow">Reference</div>
+   <div class="titlerow"><h1>How-To</h1><div><button class="primary" onclick="howEdit='new';render()">New how-to</button></div></div>
+   <p class="lead">Step-by-step for the things that don't come up often. Purchases and to-dos that match one show a <b>How-To</b> link.</p>
+   <div class="howto"><div class="tbl"><div class="tr head"><div>How-To</div><div>Category</div><div>Updated</div></div>
+    ${list.map(h=>`<div class="tr" onclick="goHowto('${h.id}')"><div class="k">${esc(h.title)}</div><div>${esc(h.cat||"")}</div><div class="d">${fmt(h.updated)}</div></div>`).join("")||`<div class="empty">No how-tos yet. Click New how-to to write one.</div>`}
+   </div></div>`;
+}
+const SOP_DEFAULT=["When this comes up","Steps","Watch out for","Who does what","Where things are"];
+function sopForm(h){
+  const isNew=!h;h=h||{title:"",cat:"",keys:"",sections:SOP_DEFAULT.map(x=>({h:x,t:""}))};
+  const secs=(h.sections&&h.sections.length?h.sections:[{h:"Steps",t:""}]);
+  return `<div class="eyebrow">How-To</div><div class="titlerow"><h1>${isNew?"New how-to":"Edit how-to"}</h1><div style="display:flex;gap:6px"><button onclick="howEdit=null;render()">Cancel</button>${isNew?"":`<button class="link danger" onclick="delSop('${h.id}')">Delete</button>`}<button class="primary" onclick="saveSop('${isNew?"":h.id}')">Save</button></div></div>
+   <div class="bform">
+    <label class="w2">Title<input id="sf-title" value="${esc(h.title)}" placeholder="BackupAssist: buying a license"></label>
+    <label>Category<input id="sf-cat" value="${esc(h.cat||"")}" placeholder="Purchasing"></label>
+    <label>Match words<input id="sf-keys" value="${esc(h.keys||"")}" placeholder="backupassist, bua"></label>
+   </div>
+   <div class="hint">Match words: comma separated. Any purchase or to-do with one of these words gets a How-To link to this page.</div>
+   <div id="sf-secs">${secs.map((x,i)=>sopSecHtml(x,i)).join("")}</div>
+   <div style="margin-top:10px"><button onclick="addSopSec()">+ Add section</button></div>
+   <div class="hint" style="margin-top:8px">One point per line. "Label: text" bolds the label. Start a line with "- " for a sub-point. Paste links as is; they become clickable.</div>`;
+}
+function sopSecHtml(x,i){return `<div class="sopsec" data-i="${i}"><div style="display:flex;gap:8px"><input class="sf-h" value="${esc(x.h||"")}" placeholder="Section heading"><button class="x" style="visibility:visible" title="Remove section" onclick="this.closest('.sopsec').remove()">&#x2715;</button></div><textarea class="sf-t" rows="${Math.min(18,Math.max(4,String(x.t||"").split("\n").length+1))}">${esc(x.t||"")}</textarea></div>`}
+function addSopSec(){const box=document.getElementById("sf-secs");box.insertAdjacentHTML("beforeend",sopSecHtml({h:"",t:""},box.children.length));box.lastElementChild.querySelector("input").focus()}
+function saveSop(id){
+  const title=document.getElementById("sf-title").value.trim();if(!title){document.getElementById("sf-title").focus();return}
+  const sections=[...document.querySelectorAll("#sf-secs .sopsec")].map(el=>({h:el.querySelector(".sf-h").value.trim(),t:el.querySelector(".sf-t").value.replace(/\s+$/,"")})).filter(x=>x.h||x.t.trim());
+  let h=id?sopById(id):{id:"sop"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
+  h.title=title;h.sections=sections;h.updated=today();
+  const cat=document.getElementById("sf-cat").value.trim(),keys=document.getElementById("sf-keys").value.trim();
+  if(cat)h.cat=cat;else delete h.cat;if(keys)h.keys=keys;else delete h.keys;
+  if(!id)(data.sops=data.sops||[]).push(h);
+  howEdit=null;howSel=h.id;save();render();window.scrollTo(0,0);
+}
+function delSop(id){const h=sopById(id);if(!h||!confirm('Delete the how-to "'+h.title+'"?'))return;data.sops=sops().filter(x=>x.id!==id);howEdit=null;howSel=null;save();render()}
+function printSop(id,pdf){
+  const h=sopById(id);if(!h)return;
+  doPrint(`<div class="br">
+   <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc."><div class="lbl">How-To</div></div>
+   <div class="eyebrow">${esc(h.cat||"Reference")}</div><h1>${esc(h.title)}</h1>
+   <div class="sub">${h.updated?"Last updated "+longDate(h.updated):""}</div>
+   <div class="sopbox">${sopBody(h).replace(/<h3>/g,"<h2>").replace(/<\/h3>/g,"</h2>")}</div>
+   <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+  </div>`,["How-To",h.title,today()].join(" - ").replace(/[\\/:*?"<>|&#']/g,"").replace(/\s+/g," "),pdf);
 }
 
 /* ---------- purchasing ---------- */
@@ -799,7 +901,7 @@ function buyRow(b){
   const bits=[b.quote?"Quote "+esc(b.quote):"",b.orderNo?"Order "+esc(b.orderNo):"",b.approvedBy?"Approved by "+esc(b.approvedBy)+(b.approvedOn?" "+fmt(b.approvedOn):""):"",b.ordered?"Ordered "+fmt(b.ordered):"",b.received?"Received "+fmt(b.received):"",b.billed?"Billed "+fmt(b.billed):""].filter(Boolean).join(" &#160;|&#160; ");
   return `<div class="tr"><div><div class="it">${esc(b.item)}${(b.qty||1)>1?` <span style="color:var(--slate);font-weight:600">x${b.qty}</span>`:""}</div>
     ${bits?`<div class="sm2">${bits}</div>`:""}${b.notes?`<div class="sm2">${esc(b.notes)}</div>`:""}
-    <div class="meta2" style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0">${buyWhere(b).replace('class="tag"','class="tag" style="margin-left:0"')}${b.u?`<a class="mail" style="margin-left:8px" onclick="window.open('${esc(b.u)}','_blank','noopener')">&#9993; Email</a>`:""}<button class="link sm" style="margin-left:8px" onclick="buyEdit='${b.id}';render()">Edit</button></div>
+    <div class="meta2" style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0">${buyWhere(b).replace('class="tag"','class="tag" style="margin-left:0"')}${b.u?`<a class="mail" style="margin-left:8px" onclick="window.open('${esc(b.u)}','_blank','noopener')">&#9993; Email</a>`:""}<button class="link sm" style="margin-left:8px" onclick="buyEdit='${b.id}';render()">Edit</button>${sopLinks(b.item+" "+(b.notes||""))}</div>
     ${nx?`<div class="nexta">Next: ${nx}</div>`:""}</div>
    <div>${esc(b.vendor||"")}</div>
    <div><select onchange="setBuyStatus('${b.id}',this.value)">${BSTAT.map(x=>`<option ${x===b.status?"selected":""}>${x}</option>`).join("")}</select></div>
@@ -909,7 +1011,7 @@ function todoRow(t,compact){
   return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
    <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${tnum(t)}${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
     ${t.src||t.u?`<div class="src">${t.u?`<a class="mail" onclick="openTodoLink('${t.id}')" title="Open the email in Outlook">&#9993; ${esc(t.src||"Open email")}</a>`:esc(t.src)}</div>`:""}
-    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div>
+    <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${sopLinks(t.t)}${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div>
     ${t.hold&&!t.done?`<div class="held">${t.hold==="paused"?"Paused":"Moved to Later"}${t.holdOn?" "+fmt(t.holdOn):""}${t.holdWhy?": "+esc(t.holdWhy):""}</div>`:""}
     <div class="tacts">${t.done?`<button onclick="toggleTodo('${t.id}')">Reopen</button>`
       :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button>${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div></div>
