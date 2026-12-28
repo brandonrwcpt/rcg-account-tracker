@@ -454,12 +454,12 @@ function merge3(b,l,f,key){
 async function writeFile(){
   if(!fileHandle)return;
   try{
-    const m=await fileMod();
+    // Compare the file's contents, not its timestamp: a file written from another machine (Claude) can carry an older timestamp.
     let merged=false;
-    if(lastMod&&m&&m>lastMod+1000){
+    try{
       const fresh=JSON.parse(await (await fileHandle.getFile()).text());
-      if(fresh&&fresh.accounts){data=base?merge3(base,data,fresh):data;merged=true}
-    }
+      if(fresh&&fresh.accounts&&base&&J(fresh)!==J(base)){data=merge3(base,data,fresh);merged=true}
+    }catch(e){}
     const str=JSON.stringify(data,null,2);
     const w=await fileHandle.createWritable();await w.write(str);await w.close();
     lastMod=await fileMod();base=JSON.parse(str);setFileStatus(true);
@@ -483,7 +483,8 @@ async function reloadFile(quiet){
 async function checkFile(){
   if(!fileHandle||saveTimer&&document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   const m=await fileMod();
-  if(lastMod&&m&&m>lastMod+1000)reloadFile(true);
+  if(lastMod&&m&&m>lastMod+1000){reloadFile(true);return}
+  try{const fresh=JSON.parse(await (await fileHandle.getFile()).text());if(fresh&&fresh.accounts&&base&&J(fresh)!==J(base))reloadFile(true)}catch(e){}
 }
 window.addEventListener("focus",checkFile);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkFile()});
