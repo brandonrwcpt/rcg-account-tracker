@@ -248,6 +248,11 @@ body.side-open #side{display:flex}
 .br .eyebrow{margin-top:18px;font-size:11px}
 .br h2{font-size:15px;margin:20px 0 6px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy)}
 .br .tbl{margin-top:4px}
+.br h2.pb{break-before:page;page-break-before:always}
+.br .emp{border-top:2px solid var(--navy);margin:14px 0 6px;break-inside:avoid-page}
+.br .emh{background:var(--soft);padding:6px 10px;font-size:10pt;color:var(--slate)}
+.br .emh .es{font-weight:700;color:var(--navy);font-size:11pt;margin-top:2px}
+.br .emb{white-space:pre-wrap;padding:8px 10px;font-size:10.5pt;color:var(--ink)}
 .br .tr{font-size:10.5pt;padding:6px 0;line-height:1.4;break-inside:avoid}
 .br .tr.head{font-size:8.5pt;padding:5px 0}
 .br .kv .tr{grid-template-columns:130px minmax(0,1fr)}
@@ -810,7 +815,7 @@ function renderAccount(a){
    <h2>Timeline${filt}</h2>
    <div class="tbl">
     <div class="tr head" style="${c3}"><div>Date</div><div>What happened</div><div></div></div>
-    ${tl.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${ptag(a,"timeline",x._i,x,s)}</div><button class="x" title="Delete" onclick="del('timeline',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing logged yet.</div>`}
+    ${tl.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${x.u?` <a class="mail" title="Open the email in Outlook" onclick="goLink(acc().timeline[${x._i}].u)">&#9993; Email</a>`:""}${ptag(a,"timeline",x._i,x,s)}</div><button class="x" title="Delete" onclick="del('timeline',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing logged yet.</div>`}
    </div>
    <div class="add"><input type="date" id="tl-d" value="${today()}"><input type="text" id="tl-t" placeholder="What happened: call, email, quote sent, Colin asked" onkeydown="if(event.key==='Enter')addRow('timeline')"><button onclick="addRow('timeline')">Add</button></div>
 
@@ -845,13 +850,13 @@ function renderProjects(a,s,P){
   if(!P){
     const c="grid-template-columns:minmax(0,1.1fr) 150px minmax(0,1.6fr) 110px 80px";
     const rows=[...list].sort((x,y)=>pclosed(x)-pclosed(y)||(x.nextDate||"9999").localeCompare(y.nextDate||"9999"));
-    return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">All projects</div><button onclick="printBrief()">Print brief</button></div>
+    return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">All projects</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button onclick="printBrief()">Print brief</button></div></div>
      ${list.length?`<div class="tbl click"><div class="tr head" style="${c}"><div>Project</div><div>Status</div><div>Next step</div><div style="text-align:right">Value</div><div>Due</div></div>${rows.map(p=>`<div class="tr" style="${c}" onclick="pickTab('${p.id}')"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div style="text-align:right;font-size:13.5px">${[pOne(p)?money(pOne(p)).replace(".00",""):"",pMo(p)?money(pMo(p)).replace(".00","")+"/mo":""].filter(Boolean).join(" + ")}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`
      :`<div class="empty" style="border:none">No projects yet. Click <b>+ New project</b> to split this client's work up, so you can filter and print one project at a time.</div>`}
     </div>`;
   }
   const opts=PSTATUSES.map(x=>`<option ${x===P.status?"selected":""}>${x}</option>`).join("");
-  return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">Project${P.created?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none">started ${fmt(P.created)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="renameProject()">Rename</button><button class="link danger" onclick="deleteProject()">Delete</button><button class="primary" onclick="printBrief()">Print brief</button></div></div>
+  return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">Project${P.created?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none">started ${fmt(P.created)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="renameProject()">Rename</button><button class="link danger" onclick="deleteProject()">Delete</button><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button class="primary" onclick="printBrief()">Print brief</button></div></div>
     <div class="tbl">
      <div class="tr"><div class="k">Status</div><div style="display:flex;gap:14px;align-items:center">${st(P.status)}<select style="width:auto" onchange="setPF('status',this.value)">${opts}</select></div></div>
      <div class="tr"><div class="k">Next step</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(P.nextStep)}" onchange="setPF('nextStep',this.value)" placeholder="What happens next on this project"><input type="date" value="${esc(P.nextDate)}" onchange="setPF('nextDate',this.value)"></div></div>
@@ -1385,7 +1390,7 @@ function doPrint(html,title,pdf){
 }
 
 /* ---------- print brief ---------- */
-function printBrief(){
+function printBrief(full){
   const a=acc();if(!a)return;
   const s=sel(a), P=s==="all"?null:projOf(a,s), td=today();
   const tl=byDate(listFor(a,"timeline",s)), de=byDate(listFor(a,"decisions",s)), dc=byDate(listFor(a,"docs",s));
@@ -1430,13 +1435,13 @@ function printBrief(){
    <h2>Recent Activity</h2>
    ${tl.length?`<div class="tbl"><div class="tr head" style="${c2}"><div>Date</div><div>What happened</div></div>${tl.slice(0,10).map(x=>`<div class="tr" style="${c2}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${tagged(x)}</div></div>`).join("")}</div>${tl.length>10?`<div class="sub">${tl.length-10} older entries not shown.</div>`:""}`:`<div class="none">Nothing logged.</div>`}
 
-   ${(()=>{const em=listFor(a,"emails",s).sort((x,y)=>(y.d||"").localeCompare(x.d||""));return em.length?`<h2>Emails</h2><div class="tbl">${em.map(x=>`<div class="tr" style="${c2}"><div class="d">${fmt(x.d)}</div><div><b>${esc(x.dir||"Sent")}:</b> ${esc(x.subject||"(no subject)")}${x.to||x.from?` <span style="color:var(--muted)">${x.dir==="Received"?"from "+esc(x.from||""):"to "+esc(x.to||"")}</span>`:""}${tagged(x)}</div></div>`).join("")}</div>`:""})()}
+   ${(()=>{const em=listFor(a,"emails",s).sort((x,y)=>(y.d||"").localeCompare(x.d||""));return em.length?`<h2>Emails</h2><div class="tbl">${em.map(x=>`<div class="tr" style="${c2}"><div class="d">${fmt(x.d)}</div><div><b>${esc(x.dir||"Sent")}:</b> ${esc(x.subject||"(no subject)")}${x.to||x.from?` <span style="color:var(--muted)">${x.dir==="Received"?"from "+esc(x.from||""):"to "+esc(x.to||"")}</span>`:""}${tagged(x)}</div></div>`).join("")}</div>${full?`<h2 class="pb">Email Text</h2>${em.map(x=>emPrintBlock(x)).join("")}`:""}`:""})()}
 
    ${dc.length?`<h2>Documents</h2><div class="tbl">${dc.map(x=>`<div class="tr" style="${c2}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${tagged(x)}</div></div>`).join("")}</div>`:""}
 
    <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
   </div>`;
-  doPrint(html,fileName(a,P,P?"Project Brief":"Account Brief"));
+  doPrint(html,fileName(a,P,(P?"Project Brief":"Account Brief")+(full?" with Emails":"")));
 }
 function toast(msg){
   let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";document.body.appendChild(t)}
@@ -1837,7 +1842,7 @@ function renderEmails(a,s,filt){
     ${em.map(x=>{const open=emOpen.has(k(x._i));return `<div class="tr"><div class="d">${fmt(x.d)}</div><div>
       <span class="dir ${x.dir==="Received"?"in":""}">${esc(x.dir||"Sent")}</span><span class="subj" onclick="emToggle(${x._i})">${esc(x.subject||"(no subject)")}</span>${ptag(a,"emails",x._i,x,s)}
       <div class="meta2">${x.dir==="Received"?(x.from?"From "+esc(x.from):""):(x.to?"To "+esc(x.to):"")}${x.attach?" &#160;|&#160; Attached: "+esc(x.attach):""}</div>
-      <div><button class="link eb" onclick="emToggle(${x._i})">${open?"Hide email":"Show email"}</button><button class="link eb" onclick="emCopy(${x._i})">Copy text</button>${x.u?`<button class="link eb" onclick="goLink(acc().emails[${x._i}].u)">Open in Outlook</button>`:`<button class="link eb" onclick="emLink(${x._i})">Add Outlook link</button>`}</div>
+      <div><button class="link eb" onclick="emToggle(${x._i})">${open?"Hide email":"Show email"}</button><button class="link eb" onclick="emCopy(${x._i})">Copy text</button><button class="link eb" onclick="emPrint(${x._i})">Save as PDF</button>${x.u?`<button class="link eb" onclick="goLink(acc().emails[${x._i}].u)">Open in Outlook</button>`:`<button class="link eb" onclick="emLink(${x._i})">Add Outlook link</button>`}</div>
       ${open?`<div class="body">${esc(x.body||"")}</div>`:""}
      </div><button class="x" title="Delete" onclick="del('emails',${x._i})">&#x2715;</button></div>`}).join("")||`<div class="empty">No emails logged yet.</div>`}
    </div>
@@ -1854,6 +1859,21 @@ function renderEmails(a,s,filt){
 }
 function emToggle(i){const key=acc().id+":"+i;emOpen.has(key)?emOpen.delete(key):emOpen.add(key);render()}
 function emCopy(i){const x=acc().emails[i];const txt=(x.subject?"Subject: "+x.subject+"\n\n":"")+(x.body||"");navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Email text copied."))}
+function emPrintBlock(x){
+  const who=x.dir==="Received"?(x.from?"From: "+x.from:""):(x.to?"To: "+x.to:"");
+  return `<div class="emp"><div class="emh"><div><b>${esc(x.dir||"Sent")}</b> &#160;${fmt(x.d)}${who?` &#160;|&#160; ${esc(who)}`:""}</div><div class="es">${esc(x.subject||"(no subject)")}</div>${x.attach?`<div>Attached: ${esc(x.attach)}</div>`:""}</div><div class="emb">${esc(x.body||"")}</div></div>`;
+}
+function emPrint(i){
+  const a=acc(),x=a.emails[i];if(!x)return;const P=x.p?projOf(a,x.p):null;
+  doPrint(`<div class="br">
+   <div class="hdr"><img src="assets/rcg-logo.svg" alt="Response Computer Group, Inc."><div class="lbl">Client Email</div></div>
+   <div class="eyebrow">${esc(a.name)}${P?" &#160;|&#160; "+esc(P.name):""}</div>
+   <h1>${esc(x.subject||"(no subject)")}</h1>
+   <div class="sub">${esc(x.dir||"Sent")} ${longDate(x.d)} &#160;|&#160; From the RCG Tracker Email Log, printed ${longDate(today())}</div>
+   ${emPrintBlock(x)}
+   <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
+  </div>`,[a.name,P?P.name:"","Email",x.d,(x.subject||"").slice(0,60)].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|&#']/g,"").replace(/\s+/g," ").trim(),true);
+}
 function emLink(i){const x=acc().emails[i];const u=prompt("Paste the Outlook link for this email (leave blank to remove)",x.u||"");if(u===null)return;if(u.trim())x.u=u.trim();else delete x.u;touch();render()}
 function addEmail(){
   const g=id=>document.getElementById(id).value.trim();
