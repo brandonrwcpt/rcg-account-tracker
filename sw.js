@@ -1,4 +1,4 @@
-const CACHE = "rcg-tracker-v27";
+const CACHE = "rcg-tracker-v28";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./assets/rcg-logo.svg"];
 
 self.addEventListener("install", e => {

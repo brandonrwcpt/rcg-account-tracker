@@ -153,6 +153,34 @@ textarea:focus{outline:none;border-color:var(--navy);box-shadow:inset 0 0 0 1px 
 .emform{border:1px solid var(--rule);padding:14px;margin-top:10px;display:grid;grid-template-columns:150px 130px minmax(0,1fr);gap:10px}
 .emform .full{grid-column:1/-1}
 .nav .sep{width:1px;background:var(--rule);margin:2px 4px 8px}
+.nav .side-btn{margin-left:auto;font-size:13px;padding:4px 12px 4px;margin-bottom:6px}
+.nav .side-btn.on{background:var(--navy);color:#fff}
+#side{position:fixed;top:0;right:0;bottom:0;width:320px;background:#fff;border-left:2px solid var(--navy);z-index:60;display:none;flex-direction:column}
+body.side-open #side{display:flex}
+@media (min-width:1500px){body.side-open .page,body.side-open .foot{margin-right:320px}body.side-open .page{max-width:1080px}}
+#side .shd{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 10px;border-bottom:1px solid var(--rule)}
+#side .shd b{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--slate)}
+#side .stabs{display:flex;border-bottom:2px solid var(--navy)}
+#side .stabs a{flex:1;text-align:center;padding:9px 4px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+#side .stabs a.on{background:var(--navy);color:#fff}
+#side .sbody{overflow-y:auto;flex:1;padding:6px 18px 24px}
+#side .sfind{margin:10px 0 4px;width:100%}
+#side .sg{font-size:11.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--slate);margin:16px 0 4px;display:flex;justify-content:space-between}
+#side .sg span{color:var(--muted);font-weight:600}
+#side .si{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px;cursor:pointer}
+#side .si:hover .nm{color:var(--navy);text-decoration:underline}
+#side .si.on .nm{font-weight:700;color:var(--navy)}
+#side .si .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+#side .si .sub{font-size:12px;color:var(--muted);white-space:nowrap}
+#side .si .pin{border:none;padding:0 2px;background:none;color:var(--rule);font-size:15px;line-height:1}
+#side .si .pin.on{color:var(--navy)}
+#side .si .why{font-size:12px}
+.todo .tacts button.wk{font-weight:600}
+.tfilters input.tfind{width:220px}
+.grp .ga{float:right;font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--navy);cursor:pointer}
+.dtodo-seg{display:inline-flex;border:1px solid var(--navy);margin-right:10px}
+.dtodo-seg a{padding:1px 9px;font-size:12.5px;font-weight:600;color:var(--navy)!important;cursor:pointer}
+.dtodo-seg a.on{background:var(--navy);color:#fff!important}
 .count{display:inline-block;min-width:18px;padding:0 5px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;text-align:center;margin-left:4px}
 .daynav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .daynav .arrow{padding:7px 12px}
@@ -321,6 +349,7 @@ a.mail:hover{color:var(--navy);text-decoration:underline}
 </div>
 <div class="foot"><div>Response Computer Group, Inc. &#160;|&#160; <span>RCG Tracker</span></div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
 <div id="print"></div>
+<div id="side"></div>
 
 <script>
 const STATUSES=["Active","Waiting on client","Waiting on us","Quoted","On hold","Won","Lost"];
@@ -549,8 +578,56 @@ function goTodo(){view="todo";current=null;document.getElementById("q").value=""
 function goDaily(d){view="daily";current=null;dailyDate=d||dailyDate||today();document.getElementById("q").value="";render();window.scrollTo(0,0)}
 
 function nav(){
-  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="pipe"?"on":""}" onclick="goPipe()">Pipeline${openQuotes().length?` <span class="count">${openQuotes().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><a class="${view==="howto"?"on":""}" onclick="goHowto()">How-To</a><span class="sep"></span>`+
-   [...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<a class="${view==="account"&&a.id===current?"on":""}" onclick="go('${a.id}')">${esc(a.name)}</a>`).join("")+`</div>`;
+  return `<div class="nav"><a class="${view==="dash"?"on":""}" onclick="goDash()">Dashboard</a><a class="${view==="home"?"on":""}" onclick="go(null)">All accounts</a><a class="${view==="daily"?"on":""}" onclick="goDaily(today())">Daily Notes${openTaskCount()?` <span class="count">${openTaskCount()}</span>`:""}</a><a class="${view==="todo"?"on":""}" onclick="goTodo()">To-Do${openTodos().length?` <span class="count">${openTodos().length}</span>`:""}</a><a class="${view==="buy"?"on":""}" onclick="goBuy()">Purchasing${openBuys().length?` <span class="count">${openBuys().length}</span>`:""}</a><a class="${view==="pipe"?"on":""}" onclick="goPipe()">Pipeline${openQuotes().length?` <span class="count">${openQuotes().length}</span>`:""}</a><a class="${view==="msp"?"on":""}" onclick="goMsp()">MSP Pricing</a><a class="${view==="howto"?"on":""}" onclick="goHowto()">How-To</a>${view==="account"&&acc()?`<span class="sep"></span><a class="on" onclick="go('${current}')">${esc(acc().name)}</a>`:""}<button class="side-btn${sideOpen()?" on":""}" onclick="toggleSide()" title="Clients, how-tos and lists in a side panel">&#9776; Clients and lists</button></div>`;
+}
+/* ---------- side panel: clients, how-tos, lists ---------- */
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let sideTab=lsGet("rcg-side-tab","clients"), sideQ="";
+function sideOpen(){return !!lsGet("rcg-side-open",false)}
+function toggleSide(){lsSet("rcg-side-open",!sideOpen());render()}
+function pins(){return lsGet("rcg-pins",[])}
+function togglePin(id){const p=pins();const i=p.indexOf(id);i>=0?p.splice(i,1):p.push(id);lsSet("rcg-pins",p);render()}
+function noteRecent(id){if(!id)return;const r=lsGet("rcg-recent",[]).filter(x=>x!==id);r.unshift(id);lsSet("rcg-recent",r.slice(0,6))}
+function sideFind(v){sideQ=v;renderSide();const el=document.getElementById("side-q");if(el){el.focus();el.setSelectionRange(v.length,v.length)}}
+function sideRow(a,showPin,hideSt){const f=flags(a), late=f.length;
+  return `<div class="si${view==="account"&&current===a.id?" on":""}" onclick="go('${a.id}')"><span class="nm" title="${esc(a.name)}">${esc(a.name)}</span>${late?`<span class="why" title="${esc(f.join(", "))}">!</span>`:""}${hideSt?"":`<span class="sub">${esc(a.status||"")}</span>`}${showPin!==false?`<button class="pin${pins().includes(a.id)?" on":""}" title="${pins().includes(a.id)?"Unpin":"Pin to the top"}" onclick="event.stopPropagation();togglePin('${a.id}')">&#9733;</button>`:""}</div>`}
+function renderSide(){
+  const el=document.getElementById("side");if(!el)return;
+  document.body.classList.toggle("side-open",sideOpen()&&!!data);
+  if(!sideOpen()||!data){el.innerHTML="";return}
+  const q=sideQ.trim().toLowerCase(), byName=(a,b)=>a.name.localeCompare(b.name);
+  let body="";
+  if(sideTab==="clients"){
+    const all=[...data.accounts].sort(byName);
+    if(q){const hit=all.filter(a=>(a.name+" "+(a.title||"")+" "+(a.contact||"")).toLowerCase().includes(q));
+      body=`<div class="sg">Matches <span>${hit.length}</span></div>${hit.map(a=>sideRow(a)).join("")||`<div class="empty">No client matches.</div>`}`}
+    else{
+      const pin=pins().map(id=>all.find(a=>a.id===id)).filter(Boolean);
+      const rec=lsGet("rcg-recent",[]).map(id=>all.find(a=>a.id===id)).filter(a=>a&&!pins().includes(a.id)).slice(0,4);
+      const groups=[["Waiting on us",a=>a.status==="Waiting on us"],["Active",a=>a.status==="Active"],["Quoted",a=>a.status==="Quoted"],["Waiting on client",a=>a.status==="Waiting on client"],["On hold",a=>a.status==="On hold"],["Won",a=>a.status==="Won"],["Lost",a=>a.status==="Lost"]];
+      const other=all.filter(a=>!groups.some(g=>g[1](a)));
+      body=(pin.length?`<div class="sg">Pinned <span>${pin.length}</span></div>${pin.map(a=>sideRow(a)).join("")}`:"")
+        +(rec.length?`<div class="sg">Recently opened</div>${rec.map(a=>sideRow(a)).join("")}`:"")
+        +groups.map(([t,f])=>{const l=all.filter(f);return l.length?`<div class="sg">${t} <span>${l.length}</span></div>${l.map(a=>sideRow(a,true,true)).join("")}`:""}).join("")
+        +(other.length?`<div class="sg">Other <span>${other.length}</span></div>${other.map(a=>sideRow(a)).join("")}`:"");
+    }
+    body=`<input type="text" id="side-q" class="sfind" placeholder="Find a client" value="${esc(sideQ)}" oninput="sideFind(this.value)">`+body+`<div style="margin-top:14px"><button onclick="addAccount()">+ Add account</button></div>`;
+  } else if(sideTab==="howto"){
+    const l=[...sops()].filter(h=>!q||(h.title+" "+(h.cat||"")+" "+(h.keys||"")).toLowerCase().includes(q)).sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.title.localeCompare(b.title));
+    const cats=[...new Set(l.map(h=>h.cat||"Other"))];
+    body=`<input type="text" id="side-q" class="sfind" placeholder="Find a how-to" value="${esc(sideQ)}" oninput="sideFind(this.value)">`
+      +cats.map(c=>`<div class="sg">${esc(c)}</div>${l.filter(h=>(h.cat||"Other")===c).map(h=>`<div class="si${view==="howto"&&howSel===h.id?" on":""}" onclick="goHowto('${h.id}')"><span class="nm" title="${esc(h.title)}">${esc(h.title)}</span></div>`).join("")}`).join("")
+      +(l.length?"":`<div class="empty">No how-tos${q?" match":" yet"}.</div>`)+`<div style="margin-top:14px"><button onclick="howDraft=null;goHowto();howEdit='new';render()">+ New how-to</button></div>`;
+  } else {
+    const td=today(), o=openTodos();
+    const items=[["To-Do overdue",o.filter(t=>t.due&&t.due<td).length,"todoShow='open';goTodo()"],["To-Do today",o.filter(t=>t.due===td).length,"todoShow='open';goTodo()"],["To-Do high priority",o.filter(t=>t.pri==="High").length,"todoShow='open';goTodo()"],["To-Do later",heldTodos("later").length,"todoShow='later';goTodo()"],["To-Do paused",heldTodos("paused").length,"todoShow='paused';goTodo()"],
+      ["Email to review",scanNotes().length,"goDash()"],["Open purchases",openBuys().length,"goBuy()"],["Open quotes",openQuotes().length,"goPipe()"],["Open tasks (Daily Notes)",openTaskCount(),"goDaily(today())"]];
+    body=`<div class="sg">Lists</div>`+items.map(([t,n,f])=>`<div class="si" onclick="${f}"><span class="nm">${t}</span><span class="sub" style="font-weight:700;color:${n?"var(--navy)":"var(--muted)"}">${n}</span></div>`).join("");
+  }
+  el.innerHTML=`<div class="shd"><b>Clients and lists</b><button class="x" style="visibility:visible" title="Close" onclick="toggleSide()">&#x2715;</button></div>
+   <div class="stabs"><a class="${sideTab==="clients"?"on":""}" onclick="sideTab='clients';lsSet('rcg-side-tab','clients');sideQ='';renderSide()">Clients ${data.accounts.length}</a><a class="${sideTab==="howto"?"on":""}" onclick="sideTab='howto';lsSet('rcg-side-tab','howto');sideQ='';renderSide()">How-To ${sops().length}</a><a class="${sideTab==="lists"?"on":""}" onclick="sideTab='lists';lsSet('rcg-side-tab','lists');sideQ='';renderSide()">Lists</a></div>
+   <div class="sbody">${body}</div>`;
 }
 
 function render(){
@@ -569,6 +646,8 @@ function render(){
   if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
   html+= q?renderSearch(q):(view==="quote"&&qDraft?renderQuote():view==="pipe"?renderPipe():view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="howto"?renderHowto():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
   app.innerHTML=html;
+  if(view==="account"&&current)noteRecent(current);
+  renderSide();
 }
 
 let dashMore={};
@@ -613,6 +692,7 @@ function renderDash(){
   data.accounts.forEach(a=>(a.timeline||[]).forEach(x=>recent.push({d:x.d,t:x.t,a,k:0})));
   daily.forEach(e=>{if(!isScan(e))recent.push({d:e.d,t:e.t,a:data.accounts.find(x=>x.id===e.acct),daily:e,k:e.ts||0})});
   const scans=scanNotes(), todos=sortTodos(openTodos());
+  const dtodos=dashTodo==="now"?todos.filter(t=>t.pri==="High"||(t.due&&t.due<=td)):dashTodo==="week"?todos.filter(t=>t.pri==="High"||(t.due&&t.due<=shiftDay(td,7))):todos;
   recent.sort((x,y)=>y.d.localeCompare(x.d)||y.k-x.k);
   const counts=STATUSES.map(s=>[s,data.accounts.filter(a=>a.status===s).length]).filter(x=>x[1]);
   const max=Math.max(1,...counts.map(x=>x[1]));
@@ -632,8 +712,8 @@ function renderDash(){
      ${scans.length?dsec("email","From Email",scans.length,`<a onclick="scanAllSeen()">Mark all reviewed</a>`,
        scanBody(scans)):""}
 
-     ${dsec("todo","My To-Do",todos.length,`<a onclick="goTodo()">See all</a>`,
-       `<div class="tbl todo">${(dashMore.todo?todos:todos.slice(0,6)).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${moreBtn("todo",todos.length,6)}</div>`)}
+     ${dsec("todo","My To-Do",dtodos.length,`<span class="dtodo-seg"><a class="${dashTodo==="now"?"on":""}" title="Overdue, due today and high priority" onclick="dashTodo='now';lsSet('rcg-dash-todo','now');render()">Now</a><a class="${dashTodo==="week"?"on":""}" onclick="dashTodo='week';lsSet('rcg-dash-todo','week');render()">This week</a><a class="${dashTodo==="all"?"on":""}" onclick="dashTodo='all';lsSet('rcg-dash-todo','all');render()">All</a></span><a onclick="goTodo()">See all</a>`,
+       `<div class="tbl todo">${(dashMore.todo?dtodos:dtodos.slice(0,8)).map(t=>todoRow(t,true)).join("")||`<div class="empty">${dashTodo==="now"?"Nothing overdue, due today or high priority.":"Nothing on the list."}</div>`}${moreBtn("todo",dtodos.length,8)}</div>`)}
 
      ${dsec("week","Due This Week",soon.length,"",
        `<div class="tbl click">${soon.map(x=>`<div class="tr" style="${c3}" onclick="goProj('${x.a.id}','${x.p?x.p.id:"all"}')"><div><div class="k">${esc(x.a.name)}${x.p?` <span class="filt" style="margin-left:4px">${esc(x.p.name)}</span>`:""}</div><div style="font-size:14px">${esc(x.step)}</div>${stepBtns(x.a.id,x.p?x.p.id:"")}</div><div style="text-align:right">${x.date===td?`<span class="why">Today</span>`:`<span class="d">${weekday(x.date).slice(0,3)} ${fmt(x.date)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>`)}
@@ -1002,7 +1082,10 @@ function acctBuys(a,s){
 }
 
 /* ---------- to-do ---------- */
-let todoShow="open", todoAcct="";
+let todoShow="open", todoAcct="", todoQ="", todoBy=lsGet("rcg-todo-by","date"), dashTodo=lsGet("rcg-dash-todo","now");
+function pushTodo(id,days){const t=todoById(id);if(!t)return;const b=t.due&&t.due>today()?t.due:today();t.due=shiftDay(b,days);save();render();toast("#"+t.n+" moved to "+fmt(t.due))}
+function overdueToToday(){const l=openTodos().filter(t=>t.due&&t.due<today());if(!l.length)return;l.forEach(t=>t.due=today());save();render();toast("Moved "+l.length+" overdue to today")}
+function todoFind(v){todoQ=v;render();const el=document.getElementById("td-q");if(el){el.focus();el.setSelectionRange(v.length,v.length)}}
 function openTodos(){return (data.todos||[]).filter(t=>!t.done&&!t.hold)}
 function heldTodos(h){return (data.todos||[]).filter(t=>!t.done&&t.hold===h)}
 function holdTodo(id,h){
@@ -1038,7 +1121,7 @@ function todoRow(t,compact){
     <div class="meta2">${where}${goA}<button class="link sm" style="margin-left:8px" onclick="linkTodo('${t.id}')">${t.u?"Change email link":"Add email link"}</button><button class="link sm" onclick="setPri('${t.id}')">${t.pri==="High"?"Unmark high":"Mark high"}</button><button class="link sm" onclick="editTodo('${t.id}')">Edit</button>${sopLinks(t.t)}${t.done&&t.doneOn?`<span class="nc">Done ${fmt(t.doneOn)}</span>`:""}</div>
     ${t.hold&&!t.done?`<div class="held">${t.hold==="paused"?"Paused":"Moved to Later"}${t.holdOn?" "+fmt(t.holdOn):""}${t.holdWhy?": "+esc(t.holdWhy):""}</div>`:""}
     <div class="tacts">${t.done?`<button onclick="toggleTodo('${t.id}')">Reopen</button>`
-      :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button>${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div></div>
+      :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button>${t.hold?"":`<button class="wk" onclick="pushTodo('${t.id}',1)" title="Push to tomorrow">+1 day</button><button class="wk" onclick="pushTodo('${t.id}',7)" title="Push the due date a week">+1 week</button>`}${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div></div>
    <div class="due">${late?`<div class="why" style="margin-bottom:3px">Overdue</div>`:""}<input type="date" value="${esc(t.due||"")}" onchange="setDue('${t.id}',this.value)"></div>
    <button class="x" title="Delete" onclick="delTodo('${t.id}')">&#x2715;</button></div>`;
 }
@@ -1046,8 +1129,10 @@ function renderTodo(){
   const td=today(), wk=shiftDay(td,7), all=data.todos||[];
   let list=todoShow==="open"?openTodos():todoShow==="done"?all.filter(t=>t.done):heldTodos(todoShow);
   if(todoAcct)list=list.filter(t=>todoAcct==="none"?!t.acct:t.acct===todoAcct);
+  if(todoQ.trim()){const q=todoQ.trim().toLowerCase().replace(/^#/,"");list=list.filter(t=>(t.n+" "+t.t+" "+(t.src||"")+" "+(acctName(t.acct)||"")).toLowerCase().includes(q))}
   const open=openTodos();
-  const groups=todoShow==="open"?[
+  const byClient=()=>{const ids=[...new Set(list.map(t=>t.acct||""))];return ids.map(id=>[id?acctName(id)||id:"Not assigned",list.filter(t=>(t.acct||"")===id)]).sort((a,b)=>(a[0]==="Not assigned")-(b[0]==="Not assigned")||a[0].localeCompare(b[0]))};
+  const groups=todoShow==="open"&&todoBy==="client"?byClient():todoShow==="open"&&todoBy==="pri"?[["High priority",list.filter(t=>t.pri==="High")],["Everything else",list.filter(t=>t.pri!=="High")]]:todoShow==="open"?[
     ["Overdue",list.filter(t=>t.due&&t.due<td),"red"],
     ["Today",list.filter(t=>t.due===td)],
     ["This week",list.filter(t=>t.due>td&&t.due<=wk)],
@@ -1076,9 +1161,11 @@ function renderTodo(){
    <div class="tfilters">
     <span class="seg"><a class="${todoShow==="open"?"on":""}" onclick="todoShow='open';render()">Open ${open.length}</a><a class="${todoShow==="later"?"on":""}" onclick="todoShow='later';render()">Later ${heldTodos("later").length}</a><a class="${todoShow==="paused"?"on":""}" onclick="todoShow='paused';render()">Paused ${heldTodos("paused").length}</a><a class="${todoShow==="done"?"on":""}" onclick="todoShow='done';render()">Done</a></span>
     <select style="width:auto" onchange="todoAcct=this.value;render()"><option value="">All clients</option><option value="none" ${todoAcct==="none"?"selected":""}>Not assigned</option>${[...data.accounts].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>`<option value="${a.id}" ${todoAcct===a.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select>
+    <input type="text" id="td-q" class="tfind" placeholder="Filter: words or #12" value="${esc(todoQ)}" oninput="todoFind(this.value)">
+    ${todoShow==="open"?`<span class="seg" style="margin-left:auto" title="How to group the open list"><a class="${todoBy==="date"?"on":""}" onclick="todoBy='date';lsSet('rcg-todo-by','date');render()">By date</a><a class="${todoBy==="client"?"on":""}" onclick="todoBy='client';lsSet('rcg-todo-by','client');render()">By client</a><a class="${todoBy==="pri"?"on":""}" onclick="todoBy='pri';lsSet('rcg-todo-by','pri');render()">By priority</a></span>`:""}
    </div>
    <div class="todo" style="margin-top:8px">
-    ${groups.filter(g=>g[1].length).map(g=>`<div class="grp ${g[2]||""}">${g[0]} &#160;${g[1].length}</div><div class="tbl" style="border-top:none;margin-top:0">${(todoShow==="open"?sortTodos(g[1]):g[1]).map(t=>todoRow(t)).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">${{open:"Nothing open. Add something above.",later:"Nothing moved to Later.",paused:"Nothing paused.",done:"Nothing done yet."}[todoShow]}</div>`}
+    ${groups.filter(g=>g[1].length).map(g=>`<div class="grp ${g[2]||""}">${esc(g[0])} &#160;${g[1].length}${g[0]==="Overdue"?`<a class="ga" onclick="overdueToToday()">Move all to today</a>`:""}</div><div class="tbl" style="border-top:none;margin-top:0">${(todoShow==="open"?sortTodos(g[1]):g[1]).map(t=>todoRow(t)).join("")}</div>`).join("")||`<div class="empty" style="border-top:2px solid var(--navy);margin-top:10px">${{open:"Nothing open. Add something above.",later:"Nothing moved to Later.",paused:"Nothing paused.",done:"Nothing done yet."}[todoShow]}</div>`}
    </div>`;
 }
 function fillProjSel(){
