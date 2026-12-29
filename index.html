@@ -110,6 +110,10 @@ button.link.sm{font-size:12.5px;font-weight:600;margin-left:6px;visibility:hidde
 .hint{font-size:13px;color:var(--muted);margin-top:6px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:40px;align-items:start}
 .dgrid h2{display:flex;justify-content:space-between;align-items:baseline}
+.sgrp{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--slate);margin:14px 0 4px}
+.sgrp span{color:var(--muted);font-weight:600;margin-left:4px}
+.sgrp.act{color:var(--navy)}
+.sgrp+.tbl.em{border-top:2px solid var(--navy)}
 .dgrid h2 a{font-size:13px;font-weight:600;color:var(--slate);cursor:pointer}
 .dgrid h2 a:hover{color:var(--navy);text-decoration:underline}
 .dgrid h2.dh{cursor:pointer;user-select:none}
@@ -411,6 +415,7 @@ function save(){
 }
 let lastMod=0;
 async function fileMod(){try{return (await fileHandle.getFile()).lastModified}catch(e){return 0}}
+let writeRetry=0;
 let base=null; // the file's contents as of the last load or save; used to merge outside changes
 function snap(x){return JSON.parse(JSON.stringify(x))}
 function J(x){return JSON.stringify(x)}
@@ -455,11 +460,16 @@ async function writeFile(){
   if(!fileHandle)return;
   try{
     // Compare the file's contents, not its timestamp: a file written from another machine (Claude) can carry an older timestamp.
-    let merged=false;
-    try{
-      const fresh=JSON.parse(await (await fileHandle.getFile()).text());
-      if(fresh&&fresh.accounts&&base&&J(fresh)!==J(base)){data=merge3(base,data,fresh);merged=true}
-    }catch(e){}
+    let merged=false, fresh=null;
+    try{fresh=JSON.parse(await (await fileHandle.getFile()).text())}catch(e){fresh=null}
+    if(!fresh||!fresh.accounts){
+      // The file is mid-sync (OneDrive or Claude writing it) or unreadable. Never write blind over it: try again shortly.
+      writeRetry=(writeRetry||0)+1;
+      if(writeRetry<=10){clearTimeout(saveTimer);saveTimer=setTimeout(writeFile,1500);return}
+      writeRetry=0;setFileStatus(false,"Couldn't read the data file to merge. Click Reload from file.");return;
+    }
+    writeRetry=0;
+    if(base&&J(fresh)!==J(base)){data=merge3(base,data,fresh);merged=true}
     const str=JSON.stringify(data,null,2);
     const w=await fileHandle.createWritable();await w.write(str);await w.close();
     lastMod=await fileMod();base=JSON.parse(str);setFileStatus(true);
@@ -569,6 +579,19 @@ function dsec(k,title,cnt,right,body){const shut=!!dashFolds()[k];
 function moreBtn(k,total,n){if(total<=n)return "";return `<button class="more" onclick="dashMore['${k}']=!dashMore['${k}'];render()">${dashMore[k]?"Show less":"Show "+(total-n)+" more"}</button>`}
 function isScan(e){return /^Email scan:/i.test(e.t||"")}
 function scanNotes(){return (data.daily||[]).filter(e=>isScan(e)&&!e.seen).sort((a,b)=>(b.ts||0)-(a.ts||0))}
+const SCAN_GROUPS=[["action","Needs you"],["update","Client updates"],["office","Office and process"]];
+function scanKind(e){return ["action","update","office"].includes(e.kind)?e.kind:(e.acct?"update":"office")}
+function scanSop(id){const e=dEntry(id);if(!e)return;
+  const t=e.t.replace(/^Email scan:\s*/i,""), src=(e.notes&&e.notes[0]&&e.notes[0].t)||"";
+  howDraft={title:"",cat:"Office",keys:"",sections:[{h:"When this comes up",t:""},{h:"Steps",t:t.split(/(?<=\.)\s+/).join("\n")},{h:"Watch out for",t:""},{h:"Where it came from",t:src}]};
+  e.seen=true;save();view="howto";current=null;howSel=null;howEdit="new";document.getElementById("q").value="";render();window.scrollTo(0,0);
+  toast("Give it a title and clean up the steps, then Save. The email note is cleared from the Dashboard.")}
+function scanRow(e){return `<div class="tr" style="grid-template-columns:70px minmax(0,1fr) 128px"><div class="d">${fmt(e.d)}</div><div>${acctName(e.acct)?`<span class="k" style="cursor:pointer" onclick="go('${e.acct}')">${esc(acctName(e.acct))}</span> &#160;`:""}${esc(e.t.replace(/^Email scan:\s*/i,""))}${e.notes&&e.notes[0]?`<div class="src">${esc(e.notes[0].t)}</div>`:""}</div><div class="sbt" style="justify-content:flex-end;margin-top:0;flex-wrap:wrap"><button class="primary" title="Reviewed, clear it" onclick="scanSeen('${e.id}')">&#10003; Got it</button>${scanKind(e)==="office"?`<button title="Turn this into a How-To page" onclick="scanSop('${e.id}')">How-To</button>`:`<button title="Make a to-do from this" onclick="scanTodo('${e.id}')">To-Do</button>`}</div></div>`}
+function scanBody(scans){
+  const lim=dashMore.email?999:4;
+  return SCAN_GROUPS.map(([k,lbl])=>{const l=scans.filter(e=>scanKind(e)===k);if(!l.length)return "";
+    return `<div class="sgrp${k==="action"?" act":""}">${lbl} <span>${l.length}</span></div><div class="tbl em">${l.slice(0,lim).map(scanRow).join("")}</div>`}).join("")
+   +(dashMore.email||SCAN_GROUPS.some(([k])=>scans.filter(e=>scanKind(e)===k).length>lim)?`<button class="more" onclick="dashMore.email=!dashMore.email;render()">${dashMore.email?"Show less":"Show all "+scans.length}</button>`:"")}
 function scanSeen(id){const e=dEntry(id);if(!e)return;e.seen=true;save();render()}
 function scanAllSeen(){const l=scanNotes();if(!l.length)return;l.forEach(e=>e.seen=true);save();render();toast("Cleared "+l.length+" email update"+(l.length>1?"s":"")+". They're still in Daily Notes.")}
 function scanTodo(id){const e=dEntry(id);if(!e)return;const a=data.accounts.find(x=>x.id===e.acct);
@@ -607,29 +630,29 @@ function renderDash(){
    <div class="dgrid">
     <div>
      ${scans.length?dsec("email","From Email",scans.length,`<a onclick="scanAllSeen()">Mark all reviewed</a>`,
-       `<div class="tbl em">${(dashMore.email?scans:scans.slice(0,5)).map(e=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr) 128px"><div class="d">${fmt(e.d)}</div><div>${acctName(e.acct)?`<span class="k" style="cursor:pointer" onclick="go('${e.acct}')">${esc(acctName(e.acct))}</span> &#160;`:""}${esc(e.t.replace(/^Email scan:\s*/i,""))}${e.notes&&e.notes[0]?`<div class="src">${esc(e.notes[0].t)}</div>`:""}</div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" title="Reviewed, clear it" onclick="scanSeen('${e.id}')">&#10003; Got it</button><button title="Make a to-do from this" onclick="scanTodo('${e.id}')">To-Do</button></div></div>`).join("")}${moreBtn("email",scans.length,5)}</div>`):""}
+       scanBody(scans)):""}
 
-     ${openQuotes().length?dsec("quotes","Open Quotes",openQuotes().length,`<a onclick="goPipe()">Pipeline</a>`,
-       `<div class="tbl">${(dashMore.quotes?openQuotes():openQuotes().slice(0,4)).map(q=>{const f=qFus(q)[0];return `<div class="tr" style="grid-template-columns:minmax(0,1fr) 128px"><div style="cursor:pointer" onclick="goProj('${q.acct}','${q.p||"all"}')"><span class="k">${esc(acctName(q.acct))}</span> &#160;${esc(qLabel(q))}<div class="hint" style="margin-top:2px">${qAmt(q)} &#160;|&#160; ${daysSince(q.d)} days out${f?` &#160;|&#160; follow up ${f.due<td?`<span class="why">${fmt(f.due)}</span>`:fmt(f.due)}`:""}${q.valid&&q.valid<td?` &#160;|&#160; <span class="why">expired ${fmt(q.valid)}</span>`:""}</div></div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" onclick="qWon('${q.id}')">Won</button><button onclick="qLost('${q.id}')">Lost</button></div></div>`}).join("")}${moreBtn("quotes",openQuotes().length,4)}</div>`):""}
-
-     ${dsec("attn","Needs Attention",attention.length,"",
-       `<div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${a.nextStep||a.nextDate?stepBtns(a.id,""):""}`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span>${stepBtns(a.id,p.id)}</div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>`)}
+     ${dsec("todo","My To-Do",todos.length,`<a onclick="goTodo()">See all</a>`,
+       `<div class="tbl todo">${(dashMore.todo?todos:todos.slice(0,6)).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${moreBtn("todo",todos.length,6)}</div>`)}
 
      ${dsec("week","Due This Week",soon.length,"",
        `<div class="tbl click">${soon.map(x=>`<div class="tr" style="${c3}" onclick="goProj('${x.a.id}','${x.p?x.p.id:"all"}')"><div><div class="k">${esc(x.a.name)}${x.p?` <span class="filt" style="margin-left:4px">${esc(x.p.name)}</span>`:""}</div><div style="font-size:14px">${esc(x.step)}</div>${stepBtns(x.a.id,x.p?x.p.id:"")}</div><div style="text-align:right">${x.date===td?`<span class="why">Today</span>`:`<span class="d">${weekday(x.date).slice(0,3)} ${fmt(x.date)}</span>`}</div></div>`).join("")||`<div class="empty">No next steps due in the next 7 days.</div>`}</div>`)}
 
-     ${dsec("recent","Recent Activity","","",
-       `<div class="tbl">${recent.slice(0,dashMore.recent?25:6).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}${moreBtn("recent",Math.min(recent.length,25),6)}</div>`)}
+     ${dsec("attn","Needs Attention",attention.length,"",
+       `<div class="tbl click">${attention.map(a=>`<div class="tr" style="${c3}" onclick="go('${a.id}')"><div><div class="k">${esc(a.name)}</div>${openProjs(a).length?"":`<div style="font-size:14px">${esc(a.nextStep)||"<span style='color:var(--muted)'>No next step set</span>"}</div>${a.nextStep||a.nextDate?stepBtns(a.id,""):""}`}${openProjs(a).filter(p=>p.nextDate&&p.nextDate<td).map(p=>`<div style="font-size:13.5px;color:var(--body)"><span class="filt" style="margin:0">${esc(p.name)}</span> ${esc(p.nextStep)} <span class="why">due ${fmt(p.nextDate)}</span>${stepBtns(a.id,p.id)}</div>`).join("")}</div><div style="text-align:right"><div class="why">${flags(a).join(" · ")}</div><div class="d" style="font-size:13px">${!openProjs(a).length&&a.nextDate?"Due "+fmt(a.nextDate):""}</div></div></div>`).join("")||`<div class="empty">Nothing overdue or gone quiet. Nice.</div>`}</div>`)}
     </div>
     <div>
-     ${dsec("todo","My To-Do",todos.length,`<a onclick="goTodo()">See all</a>`,
-       `<div class="tbl todo">${(dashMore.todo?todos:todos.slice(0,6)).map(t=>todoRow(t,true)).join("")||`<div class="empty">Nothing on the list.</div>`}${moreBtn("todo",todos.length,6)}</div>`)}
+     ${openQuotes().length?dsec("quotes","Open Quotes",openQuotes().length,`<a onclick="goPipe()">Pipeline</a>`,
+       `<div class="tbl">${(dashMore.quotes?openQuotes():openQuotes().slice(0,4)).map(q=>{const f=qFus(q)[0];return `<div class="tr" style="grid-template-columns:minmax(0,1fr) 128px"><div style="cursor:pointer" onclick="goProj('${q.acct}','${q.p||"all"}')"><span class="k">${esc(acctName(q.acct))}</span> &#160;${esc(qLabel(q))}<div class="hint" style="margin-top:2px">${qAmt(q)} &#160;|&#160; ${daysSince(q.d)} days out${f?` &#160;|&#160; follow up ${f.due<td?`<span class="why">${fmt(f.due)}</span>`:fmt(f.due)}`:""}${q.valid&&q.valid<td?` &#160;|&#160; <span class="why">expired ${fmt(q.valid)}</span>`:""}</div></div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button class="primary" onclick="qWon('${q.id}')">Won</button><button onclick="qLost('${q.id}')">Lost</button></div></div>`}).join("")}${moreBtn("quotes",openQuotes().length,4)}</div>`):""}
 
      ${dsec("tasks","Open Tasks",tasks.length,`<a onclick="goDaily(today())">Daily Notes</a>`,
        `<div class="tbl">${(dashMore.tasks?tasks:tasks.slice(0,6)).map(e=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 60px"><label class="q"><input type="checkbox" onchange="toggleDaily('${e.id}')"><span>${esc(e.t)}${acctName(e.acct)?`<span class="tag" onclick="event.preventDefault();event.stopPropagation();go('${e.acct}')">${esc(acctName(e.acct))}</span>`:""}</span></label><div class="d" style="text-align:right;font-size:13px">${e.d<td?`<span class="why">${fmt(e.d)}</span>`:"Today"}</div></div>`).join("")||`<div class="empty">No open tasks.</div>`}${moreBtn("tasks",tasks.length,6)}</div>`)}
 
      ${dsec("qs","Open Questions",qs.length,"",
        `<div class="tbl">${(dashMore.qs?qs:qs.slice(0,5)).map(x=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 96px;cursor:pointer" onclick="go('${x.a.id}')"><div><span class="k">${esc(x.a.name)}</span><div style="font-size:14px">${esc(x.q.t)}</div></div><div class="sbt" style="justify-content:flex-end;margin-top:0"><button title="Mark this question answered" onclick="event.stopPropagation();qAnswered('${x.a.id}',${x.i})">&#10003; Answered</button></div></div>`).join("")||`<div class="empty">No open questions.</div>`}${moreBtn("qs",qs.length,5)}</div>`)}
+
+     ${dsec("recent","Recent Activity","","",
+       `<div class="tbl">${recent.slice(0,dashMore.recent?25:6).map(r=>`<div class="tr" style="grid-template-columns:70px minmax(0,1fr);cursor:pointer" onclick="${r.daily?`goDaily('${r.d}')`:`go('${r.a.id}')`}"><div class="d">${fmt(r.d)}</div><div>${r.a?`<span class="k">${esc(r.a.name)}</span> &#160;`:""}${esc(r.t)}${r.daily?` <span class="nc">Daily ${r.daily.type.toLowerCase()}</span>`:""}</div></div>`).join("")||`<div class="empty">No activity yet.</div>`}${moreBtn("recent",Math.min(recent.length,25),6)}</div>`)}
 
      ${dsec("status","Accounts by Status","","",
        `<div style="border-top:2px solid var(--navy)">${counts.map(([s,n])=>`<div class="bar5"><div>${st(s)}</div><div class="b"><i style="width:${Math.round(n/max*100)}%"></i></div><div class="n">${n}</div></div>`).join("")||`<div class="empty">No accounts yet.</div>`}</div>`)}
@@ -800,7 +823,7 @@ function renderSearch(q){
 
 /* ---------- how-to (SOPs) ---------- */
 // Step-by-step reference for things that don't come up often. Content lives only in the data file.
-let howSel=null, howEdit=null;
+let howSel=null, howEdit=null, howDraft=null;
 function sops(){return data.sops||[]}
 function sopById(id){return sops().find(x=>x.id===id)}
 function goHowto(id){view="howto";current=null;howSel=id||null;howEdit=null;document.getElementById("q").value="";render();window.scrollTo(0,0)}
@@ -826,7 +849,7 @@ function sopList(text){
 }
 function sopBody(h){return (h.sections||[]).filter(x=>(x.t||"").trim()).map(x=>`<h3>${esc(x.h||"")}</h3>${sopList(x.t)}`).join("")}
 function renderHowto(){
-  if(howEdit)return sopForm(howEdit==="new"?null:sopById(howEdit));
+  if(howEdit)return sopForm(howEdit==="new"?howDraft:sopById(howEdit));
   const h=howSel&&sopById(howSel);
   if(h){
     const used=[...(data.purchases||[]).filter(b=>!["Billed to client","Cancelled"].includes(b.status)&&sopFor(b.item+" "+(b.notes||"")).includes(h)).map(b=>({t:b.item,a:b.acct,k:"Purchase",go:"goBuy()"})),
@@ -847,9 +870,9 @@ function renderHowto(){
 }
 const SOP_DEFAULT=["When this comes up","Steps","Watch out for","Who does what","Where things are"];
 function sopForm(h){
-  const isNew=!h;h=h||{title:"",cat:"",keys:"",sections:SOP_DEFAULT.map(x=>({h:x,t:""}))};
+  const isNew=!h||!h.id;h=h||{title:"",cat:"",keys:"",sections:SOP_DEFAULT.map(x=>({h:x,t:""}))};
   const secs=(h.sections&&h.sections.length?h.sections:[{h:"Steps",t:""}]);
-  return `<div class="eyebrow">How-To</div><div class="titlerow"><h1>${isNew?"New how-to":"Edit how-to"}</h1><div style="display:flex;gap:6px"><button onclick="howEdit=null;render()">Cancel</button>${isNew?"":`<button class="link danger" onclick="delSop('${h.id}')">Delete</button>`}<button class="primary" onclick="saveSop('${isNew?"":h.id}')">Save</button></div></div>
+  return `<div class="eyebrow">How-To</div><div class="titlerow"><h1>${isNew?"New how-to":"Edit how-to"}</h1><div style="display:flex;gap:6px"><button onclick="howEdit=null;howDraft=null;render()">Cancel</button>${isNew?"":`<button class="link danger" onclick="delSop('${h.id}')">Delete</button>`}<button class="primary" onclick="saveSop('${isNew?"":h.id}')">Save</button></div></div>
    <div class="bform">
     <label class="w2">Title<input id="sf-title" value="${esc(h.title)}" placeholder="BackupAssist: buying a license"></label>
     <label>Category<input id="sf-cat" value="${esc(h.cat||"")}" placeholder="Purchasing"></label>
@@ -870,7 +893,7 @@ function saveSop(id){
   const cat=document.getElementById("sf-cat").value.trim(),keys=document.getElementById("sf-keys").value.trim();
   if(cat)h.cat=cat;else delete h.cat;if(keys)h.keys=keys;else delete h.keys;
   if(!id)(data.sops=data.sops||[]).push(h);
-  howEdit=null;howSel=h.id;save();render();window.scrollTo(0,0);
+  howEdit=null;howDraft=null;howSel=h.id;save();render();window.scrollTo(0,0);
 }
 function delSop(id){const h=sopById(id);if(!h||!confirm('Delete the how-to "'+h.title+'"?'))return;data.sops=sops().filter(x=>x.id!==id);howEdit=null;howSel=null;save();render()}
 function printSop(id,pdf){
