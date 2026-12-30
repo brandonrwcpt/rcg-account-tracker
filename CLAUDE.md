@@ -16,6 +16,9 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
 - The app makes no network calls with data. Don't add any analytics, APIs or uploads.
 - Keep the data format backward compatible. Add new fields as optional; never rename or drop existing ones.
 
+## Outlook links
+- Outlook on the web addresses like `/mail/inbox/id/<id>` or `/mail/id/<id>` only open the email inside the session that made them; a fresh click lands on the inbox. `/mail/deeplink/read/<id>` (same id) opens that exact email. `olFix(u)` in index.html rewrites any Outlook link to the deeplink form when it is saved or clicked. Store new links in the deeplink form.
+
 ## Data shape
 ```
 { version: 1,

@@ -937,7 +937,7 @@ function sopLinks(text){return sopFor(text).map(h=>`<a class="sopl" title="Open 
 function sopLine(l){
   const urls=[];const keep=l.replace(/https?:\/\/[^\s)]+/g,u=>{urls.push(u);return "\u0001"+(urls.length-1)+"\u0001"});
   let h=prepLine(keep);
-  return h.replace(/\u0001(\d+)\u0001/g,(m,i)=>{const u=urls[+i];const lbl=/outlook\.cloud\.microsoft|outlook\.office/i.test(u)?"&#9993; Open the email":esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""));return `<a onclick="window.open('${esc(u)}','_blank','noopener')">${lbl}</a>`});
+  return h.replace(/\u0001(\d+)\u0001/g,(m,i)=>{const u=urls[+i];const lbl=/outlook\.cloud\.microsoft|outlook\.office/i.test(u)?"&#9993; Open the email":esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""));return `<a onclick="window.open('${esc(olFix(u))}','_blank','noopener')">${lbl}</a>`});
 }
 function sopList(text){
   const lines=String(text||"").split("\n").filter(l=>l.trim());
@@ -1029,7 +1029,7 @@ function buyRow(b){
   const bits=[b.quote?"Quote "+esc(b.quote):"",b.orderNo?"Order "+esc(b.orderNo):"",b.approvedBy?"Approved by "+esc(b.approvedBy)+(b.approvedOn?" "+fmt(b.approvedOn):""):"",b.ordered?"Ordered "+fmt(b.ordered):"",b.received?"Received "+fmt(b.received):"",b.billed?"Billed "+fmt(b.billed):""].filter(Boolean).join(" &#160;|&#160; ");
   return `<div class="tr"><div><div class="it">${esc(b.item)}${(b.qty||1)>1?` <span style="color:var(--slate);font-weight:600">x${b.qty}</span>`:""}</div>
     ${bits?`<div class="sm2">${bits}</div>`:""}${b.notes?`<div class="sm2">${esc(b.notes)}</div>`:""}
-    <div class="meta2" style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0">${buyWhere(b).replace('class="tag"','class="tag" style="margin-left:0"')}${b.u?`<a class="mail" style="margin-left:8px" onclick="window.open('${esc(b.u)}','_blank','noopener')">&#9993; Email</a>`:""}<button class="link sm" style="margin-left:8px" onclick="buyEdit='${b.id}';render()">Edit</button>${sopLinks(b.item+" "+(b.notes||""))}</div>
+    <div class="meta2" style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 0">${buyWhere(b).replace('class="tag"','class="tag" style="margin-left:0"')}${b.u?`<a class="mail" style="margin-left:8px" onclick="window.open('${esc(olFix(b.u))}','_blank','noopener')">&#9993; Email</a>`:""}<button class="link sm" style="margin-left:8px" onclick="buyEdit='${b.id}';render()">Edit</button>${sopLinks(b.item+" "+(b.notes||""))}</div>
     ${nx?`<div class="nexta">Next: ${nx}</div>`:""}</div>
    <div>${esc(b.vendor||"")}</div>
    <div><select onchange="setBuyStatus('${b.id}',this.value)">${BSTAT.map(x=>`<option ${x===b.status?"selected":""}>${x}</option>`).join("")}</select></div>
@@ -1248,7 +1248,7 @@ function newTodo(t,acct,p,due){
 function addTodo(){
   const el=document.getElementById("td-t"),t=el.value.trim();if(!t){el.focus();return}
   const acct=document.getElementById("td-a").value,p=document.getElementById("td-p").value,due=document.getElementById("td-d").value;
-  const x=newTodo(t,acct,p,due),u=document.getElementById("td-u").value.trim();if(/^https:\/\//i.test(u))x.u=u;save();render();
+  const x=newTodo(t,acct,p,due),u=document.getElementById("td-u").value.trim();if(/^https:\/\//i.test(u))x.u=olFix(u);save();render();
   document.getElementById("td-a").value=acct;fillProjSel();document.getElementById("td-p").value=p;document.getElementById("td-t").focus();
 }
 function addAcctTodo(){
@@ -1256,13 +1256,13 @@ function addAcctTodo(){
   const a=acc(),P=curProj();newTodo(t,a.id,P?P.id:"",document.getElementById("at-d").value);touch();render();
   document.getElementById("at-t").focus();
 }
-function openTodoLink(id){const t=todoById(id);if(t&&t.u)window.open(t.u,"_blank","noopener")}
+function openTodoLink(id){const t=todoById(id);if(t&&t.u)window.open(olFix(t.u),"_blank","noopener")}
 function linkTodo(id){
   const t=todoById(id);
-  const v=prompt("Paste the link to the email.\n\nIn Outlook on the web: open the email, click the ... menu, choose View > Open in new window, then copy the address bar. Leave blank to remove the link.",t.u||"");
+  const v=prompt("Paste the link to the email.\n\nIn Outlook on the web: open the email and copy the address bar. The tracker turns it into a link that opens that exact email. Leave blank to remove the link.",t.u||"");
   if(v===null)return;const u=v.trim();
   if(u&&!/^https:\/\//i.test(u)){alert("That doesn't look like a link. It should start with https://");return}
-  if(u)t.u=u;else delete t.u;save();render();
+  if(u)t.u=olFix(u);else delete t.u;save();render();
 }
 function toggleTodo(id){const t=todoById(id);t.done=!t.done;if(t.done)t.doneOn=today();else delete t.doneOn;save();render()}
 function setDue(id,v){const t=todoById(id);if(v)t.due=v;else delete t.due;save();render()}
@@ -1681,7 +1681,9 @@ function delNote(i){if(!confirm("Delete this note?"))return;acc().notes.splice(i
 function addQ(){const el=document.getElementById("qu-t");const t=el.value.trim();if(!t){el.focus();return}const P=curProj();(acc().questions=acc().questions||[]).push(P?{t,done:false,p:P.id}:{t,done:false});touch();render();document.getElementById("qu-t").focus()}
 function toggleQ(i){const x=acc().questions[i];x.done=!x.done;touch();render()}
 function del(kind,i){if(!confirm("Delete this entry?"))return;acc()[kind].splice(i,1);touch();render()}
-function goLink(l){if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navigator.clipboard&&navigator.clipboard.writeText(l);alert("That's a file path, not a web link. It's copied. Paste it into File Explorer's address bar.")}}
+/* Outlook links: OWA "/mail/inbox/id/<id>" addresses only work inside the session that made them; "/mail/deeplink/read/<id>" opens that exact email any time */
+function olFix(u){u=String(u||"").trim();const m=u.match(/^https:\/\/outlook\.(?:cloud\.microsoft|office\.com|office365\.com|live\.com)\/mail\/(?:[^?#]*\/)?id\/([^/?#]+)/i);return m?"https://outlook.cloud.microsoft/mail/deeplink/read/"+m[1]:u}
+function goLink(l){l=olFix(l);if(/^https?:\/\//i.test(l))window.open(l,"_blank");else{navigator.clipboard&&navigator.clipboard.writeText(l);alert("That's a file path, not a web link. It's copied. Paste it into File Explorer's address bar.")}}
 function openLink(i){goLink(acc().docs[i].u)}
 function editLink(i){const d=acc().docs[i];const u=prompt("Paste the OneDrive link for "+d.t+" (leave blank to remove)",d.u||"");if(u===null)return;if(u.trim())d.u=u.trim();else delete d.u;touch();render()}
 function openFiles(){goLink(acc().filesLink)}
@@ -2089,7 +2091,7 @@ function emPrint(i){
    <div class="bfoot"><div>Response Computer Group, Inc. &#160;|&#160; Internal</div><div>213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</div></div>
   </div>`,[a.name,P?P.name:"","Email",x.d,(x.subject||"").slice(0,60)].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|&#']/g,"").replace(/\s+/g," ").trim(),true);
 }
-function emLink(i){const x=acc().emails[i];const u=prompt("Paste the Outlook link for this email (leave blank to remove)",x.u||"");if(u===null)return;if(u.trim())x.u=u.trim();else delete x.u;touch();render()}
+function emLink(i){const x=acc().emails[i];const u=prompt("Paste the Outlook link for this email (leave blank to remove)",x.u||"");if(u===null)return;if(u.trim())x.u=olFix(u);else delete x.u;touch();render()}
 function addEmail(){
   const g=id=>document.getElementById(id).value.trim();
   const subject=g("em-s"), body=document.getElementById("em-b").value.replace(/\s+$/,"");
@@ -2097,7 +2099,7 @@ function addEmail(){
   const dir=g("em-dir"), row={d:g("em-d")||today(),dir,subject,body};
   const who=g("em-who");if(who)row[dir==="Received"?"from":"to"]=who;
   const at=g("em-a");if(at)row.attach=at;
-  const u=g("em-u");if(u)row.u=u;
+  const u=g("em-u");if(u)row.u=olFix(u);
   const P=curProj();if(P)row.p=P.id;
   (acc().emails=acc().emails||[]).push(row);emForm=false;touch();render();
 }
