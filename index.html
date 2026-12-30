@@ -309,6 +309,16 @@ ul.prep b{color:var(--navy)}
 #ebm .ebc{display:block;font-size:14.5px;padding:3px 0;cursor:pointer}
 #ebm .ebc input{width:auto;margin-right:6px}
 #ebm textarea,#ebm input[type=text],#ebm #eb-other{width:100%;box-sizing:border-box}
+#ebm .ebq{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:4px 0 14px}
+#ebm .ebq button{padding:14px 10px;font-size:16px}
+#ebm details.ebmore{border-top:1px solid var(--rule);padding-top:10px;margin-top:6px}
+#ebm details.ebmore summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:14.5px;padding:4px 0}
+#ebm pre.ebtxt{white-space:pre-wrap;font:13px/1.45 inherit;font-family:inherit;background:var(--soft);padding:12px;max-height:50vh;overflow:auto;margin:8px 0 0}
+@media (max-width:700px){#ebm{padding:0}#ebm .ebp{padding:16px;min-height:100%;gap:0}#ebm .ebf{min-width:0}}
+.phonebar{display:none}
+@media (max-width:700px){html,body{overflow-x:hidden;max-width:100%}.pbar{flex-wrap:wrap}.pbar>div{flex-wrap:wrap}
+ .phonebar{display:block;position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid var(--navy);z-index:50}
+ .phonebar button{width:100%;padding:14px;font-size:17px}.page{padding-bottom:84px}}
 @media print{#ebm{display:none!important}}
 /* how-to */
 .howto .tr{grid-template-columns:minmax(0,1fr) 180px 110px;align-items:center;cursor:pointer}
@@ -364,7 +374,7 @@ a.mail:hover{color:var(--navy);text-decoration:underline}
     <div class="file"><span class="dot" id="dot"></span><span id="fileLbl">Not connected</span></div>
     <button onclick="reloadFile()" title="Pull in changes made to the data file outside the app">Reload from file</button>
     <button onclick="connectFile()">Open data file</button>
-    <button onclick="newFile()">New data file</button>
+    <button onclick="newFile()" id="newFileBtn">New data file</button>
   </div>
   <div id="app"></div>
 </div>
@@ -553,8 +563,21 @@ function setFileStatus(ok,msg){
   document.getElementById("fileLbl").textContent=msg||(ok?"Saved to "+fileHandle.name:"Not connected");
 }
 const pickerOpts={types:[{description:"Account data",accept:{"application/json":[".json"]}}]};
+/* Phones can't keep a live link to the OneDrive file, so they open a read-only copy (for looking things up and sending updates) */
+let phoneCopy=(()=>{try{return JSON.parse(localStorage.getItem("rcg-phone-copy")||"null")}catch(e){return null}})();
+function phoneOpen(){
+  const i=document.createElement("input");i.type="file";i.style.display="none";document.body.appendChild(i);
+  i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;
+    try{const p=JSON.parse(await f.text());if(!p||!p.accounts)throw new Error("bad");
+      data=p;base=snap(p);phoneCopy={name:f.name,at:Date.now(),mod:f.lastModified||0};
+      try{localStorage.setItem(CACHE_KEY,JSON.stringify(data));localStorage.setItem("rcg-phone-copy",JSON.stringify(phoneCopy))}catch(e){}
+      render();toast("Opened "+esc(f.name)+". Read-only copy on this phone.");
+    }catch(e){alert("That file isn't an RCG Tracker data file. Pick RCG Accounts Data.json from OneDrive, Account Tracker folder.")}};
+  i.click();
+}
+function stamp(ms){if(!ms)return"";const d=new Date(ms);return d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+" "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
 async function connectFile(){
-  if(!window.showOpenFilePicker){alert("This browser can't open files directly. Use Microsoft Edge or Chrome.");return}
+  if(!window.showOpenFilePicker){phoneOpen();return}
   try{
     const [h]=await window.showOpenFilePicker(pickerOpts);
     if((await h.requestPermission({mode:"readwrite"}))!=="granted")return;
@@ -652,6 +675,7 @@ function renderSide(){
 }
 
 function render(){
+  if(!window.showSaveFilePicker){const nb=document.getElementById("newFileBtn");if(nb)nb.style.display="none"}
   if(data&&numberTodos()&&fileHandle)save();
   if(view==="msp")setTimeout(()=>{if(view==="msp")mspTot()},0);
   if(view==="quote")setTimeout(qRefresh,0);
@@ -664,8 +688,10 @@ function render(){
   }
   const q=document.getElementById("q").value.trim();
   let html=nav();
-  if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
+  if(!fileHandle&&!window.showOpenFilePicker)html+=phoneCopy?`<div class="note"><b>Phone copy</b> of ${esc(phoneCopy.name)}, opened ${stamp(phoneCopy.at)}${phoneCopy.mod?` (file saved ${stamp(phoneCopy.mod)})`:""}. Look things up and <b>Send Update</b> from here. Changes on the phone don't save to OneDrive. <button class="link" onclick="phoneOpen()">Open the latest</button></div>`:`<div class="note warn"><b>On your phone?</b> Tap <b>Open data file</b> and pick <b>RCG Accounts Data.json</b> from OneDrive (Account Tracker folder). It opens a read-only copy so you can look things up and send updates. <button class="link" onclick="phoneOpen()">Open data file</button></div>`;
+  else if(!fileHandle)html+=`<div class="note warn"><b>Not saving to a file yet.</b> Changes are only kept in this browser. Click <b>New data file</b> and save it in your work OneDrive folder, or <b>Open data file</b> if you already have one.</div>`;
   html+= q?renderSearch(q):(view==="quote"&&qDraft?renderQuote():view==="pipe"?renderPipe():view==="daily"?renderDaily():view==="todo"?renderTodo():view==="buy"?renderBuy():view==="msp"?renderMsp():view==="howto"?renderHowto():view==="dash"?renderDash():(current&&acc()?renderAccount(acc()):renderHome()));
+  if(view==="account"&&current&&acc()&&!q){const P=curProj();html+=`<div class="phonebar"><button class="primary" onclick="emailBrief()">Send Update${P?": "+esc(P.name):""}</button></div>`}
   app.innerHTML=html;
   if(view==="account"&&current)noteRecent(current);
   renderSide();
@@ -869,13 +895,13 @@ function renderProjects(a,s,P){
   if(!P){
     const c="grid-template-columns:minmax(0,1.1fr) 150px minmax(0,1.6fr) 110px 80px";
     const rows=[...list].sort((x,y)=>pclosed(x)-pclosed(y)||(x.nextDate||"9999").localeCompare(y.nextDate||"9999"));
-    return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">All projects</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="emailBrief()" title="Email this brief to Brock or anyone on the team, formatted for Outlook">Email brief</button><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button onclick="printBrief()">Print brief</button></div></div>
+    return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">All projects</div><div style="display:flex;gap:6px;align-items:center"><button class="primary sendup" onclick="emailBrief()" title="Send Brock, Randy, Colin or anyone on the team an update on this client or project">Send Update</button><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button onclick="printBrief()">Print brief</button></div></div>
      ${list.length?`<div class="tbl click"><div class="tr head" style="${c}"><div>Project</div><div>Status</div><div>Next step</div><div style="text-align:right">Value</div><div>Due</div></div>${rows.map(p=>`<div class="tr" style="${c}" onclick="pickTab('${p.id}')"><div class="k">${esc(p.name)}</div><div>${st(p.status)}</div><div>${esc(p.nextStep)}</div><div style="text-align:right;font-size:13.5px">${[pOne(p)?money(pOne(p)).replace(".00",""):"",pMo(p)?money(pMo(p)).replace(".00","")+"/mo":""].filter(Boolean).join(" + ")}</div><div>${fmt(p.nextDate)}</div></div>`).join("")}</div>`
      :`<div class="empty" style="border:none">No projects yet. Click <b>+ New project</b> to split this client's work up, so you can filter and print one project at a time.</div>`}
     </div>`;
   }
   const opts=PSTATUSES.map(x=>`<option ${x===P.status?"selected":""}>${x}</option>`).join("");
-  return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">Project${P.created?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none">started ${fmt(P.created)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="renameProject()">Rename</button><button class="link danger" onclick="deleteProject()">Delete</button><button class="link" onclick="emailBrief()" title="Email this brief to Brock or anyone on the team, formatted for Outlook">Email brief</button><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button class="primary" onclick="printBrief()">Print brief</button></div></div>
+  return tabs+`<div class="pbox"><div class="pbar"><div class="lbl">Project${P.created?` &#160;<span style="font-weight:600;letter-spacing:0;text-transform:none">started ${fmt(P.created)}</span>`:""}</div><div style="display:flex;gap:6px;align-items:center"><button class="link" onclick="renameProject()">Rename</button><button class="link danger" onclick="deleteProject()">Delete</button><button class="primary sendup" onclick="emailBrief()" title="Send Brock, Randy, Colin or anyone on the team an update on this client or project">Send Update</button><button class="link" onclick="printBrief(true)" title="Brief plus the full text of every logged email">Brief with emails</button><button onclick="printBrief()">Print brief</button></div></div>
     <div class="tbl">
      <div class="tr"><div class="k">Status</div><div style="display:flex;gap:14px;align-items:center">${st(P.status)}<select style="width:auto" onchange="setPF('status',this.value)">${opts}</select></div></div>
      <div class="tr"><div class="k">Next step</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px"><input value="${esc(P.nextStep)}" onchange="setPF('nextStep',this.value)" placeholder="What happens next on this project"><input type="date" value="${esc(P.nextDate)}" onchange="setPF('nextDate',this.value)"></div></div>
@@ -1506,78 +1532,94 @@ function printBrief(full){
   </div>`;
   doPrint(html,fileName(a,P,(P?"Project Brief":"Account Brief")+(full?" with Emails":"")));
 }
-/* ---------- email brief (send a client brief to a teammate, pasted into Outlook) ---------- */
+/* ---------- Send Update: a client or project update for a teammate (Brock, Randy, Colin...) when Brandon is out. Works on the phone. ---------- */
 let ebState=null;
+const isPhone=()=>!window.showOpenFilePicker||matchMedia("(max-width:700px)").matches;
 function myEmail(){const s=data.settings=data.settings||{};return s.me||""}
 function ebFirstEmail(t){const m=String(t||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);return m?m[0]:""}
 function ebFirstPhone(t){const m=String(t||"").match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);return m?m[0]:""}
 function emailBrief(){
   const a=acc();if(!a)return;
-  if(!myEmail()){const e=prompt("Your email, so teammates' reply buttons come back to you (saved once, in the data file only)","");if(!e||!e.trim())return;data.settings.me=e.trim();save()}
+  if(!myEmail()){const e=prompt("Your email, so the team's reply buttons come back to you (asked once, kept in the data file)","");if(!e||!e.trim())return;data.settings.me=e.trim();save()}
   const P=curProj();
-  ebState={a:a.id,p:P?P.id:null,to:[],other:"",full:true,note:""};
+  ebState={a:a.id,p:P?P.id:null,to:[],other:"",full:true,note:"",noteEdited:false};
   ebState.note=ebNoteDefault();
   ebOpen();
 }
-function ebNoteDefault(){
-  const a=data.accounts.find(x=>x.id===ebState.a),P=ebState.p?projOf(a,ebState.p):null;
-  const names=ebState.to.map(firstName).filter(Boolean);
+function ebAcct(){const a=data.accounts.find(x=>x.id===ebState.a);return {a,P:ebState.p?projOf(a,ebState.p):null}}
+function ebNoteDefault(names){
+  const {a,P}=ebAcct();names=(names||ebState.to).map(firstName).filter(Boolean);
   const hi=names.length===1?"Hey "+names[0]+",":"Hey team,";
-  return hi+"\n\nIn case I'm not around, here's everything on "+a.name+(P?" ("+P.name+")":"")+": where it stands, what's open, and the emails so far. Use the buttons below to let me know you've got it or if anything comes up.";
+  return hi+"\n\nIn case I'm not around, here's where "+a.name+(P?" ("+P.name+")":"")+" stands: what's open, what's next, and the emails so far. Let me know you've got it or if anything comes up.";
 }
 function ebOpen(){
   let m=document.getElementById("ebm");if(!m){m=document.createElement("div");m.id="ebm";document.body.appendChild(m)}
-  const a=data.accounts.find(x=>x.id===ebState.a),P=ebState.p?projOf(a,ebState.p):null;
-  const tm=team();
+  const {a,P}=ebAcct(), tm=team(), ph=isPhone();
+  const quick=tm.filter(x=>x.email);
   m.innerHTML=`<div class="ebp">
    <div class="ebf">
-    <div class="eyebrow">${esc(a.name)}${P?" &#160;|&#160; "+esc(P.name):""}</div>
-    <h2 style="margin:2px 0 14px">Email brief</h2>
-    <div class="lbl2">Send to</div>
-    ${tm.length?tm.map((x,i)=>`<label class="ebc"><input type="checkbox" ${ebState.to.includes(x.name)?"checked":""} ${x.email?"":"disabled"} onchange="ebTo('${i}',this.checked)"> ${esc(x.name)} ${x.email?`<span style="color:var(--muted)">${esc(x.email)}</span>`:`<span style="color:var(--muted)">(no email saved, add it under To-Do, Team)</span>`}</label>`).join(""):`<div class="sub">No team saved yet. Add people under To-Do, Team, or type emails below.</div>`}
-    <input id="eb-other" placeholder="Other emails, separated by commas" value="${esc(ebState.other)}" oninput="ebState.other=this.value" style="margin-top:6px">
-    <div class="lbl2" style="margin-top:14px">Your note at the top</div>
-    <textarea id="eb-note" rows="5" oninput="ebState.note=this.value;ebPrev()">${esc(ebState.note)}</textarea>
-    <label class="ebc" style="margin-top:8px"><input type="checkbox" ${ebState.full?"checked":""} onchange="ebState.full=this.checked;ebPrev()"> Include the full text of every logged email (they can't open your Outlook links)</label>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
-     <button class="primary" onclick="ebSend()">Copy brief and open email</button>
-     <button onclick="ebEml()" title="Downloads a draft. Classic Outlook opens it ready to send">Classic Outlook draft (.eml)</button>
-     <button class="link" onclick="ebClose()">Cancel</button>
-    </div>
-    <div class="sub" style="margin-top:12px;line-height:1.45"><b>Copy brief and open email</b> works in new and classic Outlook: it copies the brief, opens a new email with the To and Subject filled in, then you click in the body and press <b>Ctrl+V</b>.<br><b>Classic Outlook draft</b> downloads a file. Open it and it's a ready-to-send draft. (New Outlook opens it read-only, so use the first button there.)</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="eyebrow">${esc(a.name)}${P?" &#160;|&#160; "+esc(P.name):""}</div><h2 style="margin:2px 0 4px">Send Update</h2></div><button class="link" onclick="ebClose()" style="font-size:22px;line-height:1;padding:2px 6px" title="Close">&#x2715;</button></div>
+    <div class="sub" style="margin-bottom:12px">Tap who it's for. ${ph?"Your mail app opens with the update filled in. Hit Send.":"A new email opens with To and Subject filled in. Click in the body, press <b>Ctrl+V</b>, send."}</div>
+    ${quick.length?`<div class="ebq">${quick.map(x=>`<button class="primary" onclick="ebQuick('${esc(x.name).replace(/'/g,"\\'")}')">${esc(x.name)}</button>`).join("")}</div>`:`<div class="note warn">No teammates with an email yet. Add them under To-Do, Team, or use More options below.</div>`}
+    <details class="ebmore" ${ph?"":"open"}><summary>More options: several people, your note, what's included</summary>
+     <div class="lbl2" style="margin-top:12px">Send to</div>
+     ${tm.map((x,i)=>`<label class="ebc"><input type="checkbox" ${ebState.to.includes(x.name)?"checked":""} ${x.email?"":"disabled"} onchange="ebTo('${i}',this.checked)"> ${esc(x.name)} ${x.email?`<span style="color:var(--muted)">${esc(x.email)}</span>`:`<span style="color:var(--muted)">(no email saved)</span>`}</label>`).join("")}
+     <input id="eb-other" placeholder="Other emails, separated by commas" value="${esc(ebState.other)}" oninput="ebState.other=this.value" style="margin-top:6px">
+     <div class="lbl2" style="margin-top:14px">Your note at the top</div>
+     <textarea id="eb-note" rows="5" oninput="ebState.note=this.value;ebState.noteEdited=true;ebPrev()">${esc(ebState.note)}</textarea>
+     <label class="ebc" style="margin-top:8px"><input type="checkbox" ${ebState.full?"checked":""} onchange="ebState.full=this.checked;ebPrev()"> Include the full text of every logged email (they can't open your Outlook links)</label>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="primary" onclick="ebSend()">Send Update</button>
+      ${ph?"":`<button onclick="ebEml()" title="Downloads a draft. Classic Outlook opens it ready to send">Classic Outlook draft (.eml)</button><button class="link" onclick="ebSend(true)" title="Puts a plain text version right in the email body, no paste needed">Plain text instead</button>`}
+     </div>
+    </details>
+    ${ph?`<details class="ebmore"><summary>Preview what they'll get</summary><pre class="ebtxt" id="eb-txt"></pre></details>`:""}
    </div>
-   <div class="ebv"><div class="lbl2">Preview</div><iframe id="eb-frame" title="Brief preview"></iframe></div>
+   ${ph?"":`<div class="ebv"><div class="lbl2">Preview</div><iframe id="eb-frame" title="Update preview"></iframe></div>`}
   </div>`;
   m.style.display="flex";m.onclick=e=>{if(e.target===m)ebClose()};
   ebPrev();
 }
 function ebClose(){const m=document.getElementById("ebm");if(m){m.style.display="none";m.innerHTML=""}ebState=null}
-function ebTo(i,on){const x=team()[+i];if(!x)return;const before=ebNoteDefault();ebState.to=ebState.to.filter(n=>n!==x.name);if(on)ebState.to.push(x.name);if(ebState.note===before)ebState.note=ebNoteDefault();const n=document.getElementById("eb-note");if(n)n.value=ebState.note;ebPrev()}
+function ebTo(i,on){const x=team()[+i];if(!x)return;ebState.to=ebState.to.filter(n=>n!==x.name);if(on)ebState.to.push(x.name);if(!ebState.noteEdited){ebState.note=ebNoteDefault();const n=document.getElementById("eb-note");if(n)n.value=ebState.note}ebPrev()}
 function ebRecips(){const l=ebState.to.map(teamEmail).filter(Boolean).concat(String(ebState.other||"").split(/[,;\s]+/).filter(x=>/@/.test(x)));return [...new Set(l)]}
-function ebSubject(){const a=data.accounts.find(x=>x.id===ebState.a),P=ebState.p?projOf(a,ebState.p):null;return "Client brief: "+a.name+(P?" - "+P.name:"")}
-function ebPrev(){const f=document.getElementById("eb-frame");if(f)f.srcdoc=emailBriefHtml()}
+function ebSubject(){const {a,P}=ebAcct();return "Update: "+a.name+(P?" - "+P.name:"")}
+function ebPrev(){const f=document.getElementById("eb-frame");if(f)f.srcdoc=emailBriefHtml();const t=document.getElementById("eb-txt");if(t)t.textContent=emailBriefText()}
 function ebLog(how){
-  const a=data.accounts.find(x=>x.id===ebState.a);const who=ebState.to.length?ebState.to.join(", "):ebRecips().join(", ");
-  const row={d:today(),t:"Sent the client brief to "+(who||"the team")+" ("+how+")"};if(ebState.p)row.p=ebState.p;
+  if(!fileHandle)return; // phone copy: nothing saves back to OneDrive, so don't log here
+  const {a}=ebAcct();const who=ebState.to.length?ebState.to.join(", "):ebRecips().join(", ");
+  const row={d:today(),t:"Sent an update to "+(who||"the team")+" ("+how+")"};if(ebState.p)row.p=ebState.p;
   (a.timeline=a.timeline||[]).push(row);a.updated=today();save();render();
 }
-async function ebSend(){
+function ebQuick(name){
+  ebState.to=[name];ebState.other="";if(!ebState.noteEdited)ebState.note=ebNoteDefault([name]);
+  ebSend();
+}
+async function ebSend(plain){
   const r=ebRecips();if(!r.length&&!confirm("No one is picked. Open the email anyway and add the To yourself?"))return;
-  const html=emailBriefHtml(), text=emailBriefText();
-  let ok=false;
-  try{if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]);ok=true}}catch(e){ok=false}
-  const url="mailto:"+r.map(encodeURIComponent).join(",")+"?subject="+encodeURIComponent(ebSubject())+(ok?"":"&body="+encodeURIComponent(text.slice(0,1500)+(text.length>1500?"\n\n(Brief cut short. Use the .eml draft for the full version.)":"")));
-  ebLog("emailed");ebClose();
-  location.href=url;
-  toast(ok?"Brief copied. In the new email, click in the body and press <b>Ctrl+V</b>, then send.":"Couldn't copy the formatted brief, so a plain text version is in the email body.");
+  const who=ebState.to.map(firstName).join(", ")||r.join(", ");
+  const text=emailBriefText();
+  let url="mailto:"+r.map(encodeURIComponent).join(",")+"?subject="+encodeURIComponent(ebSubject());
+  let msg;
+  if(isPhone()||plain){
+    url+="&body="+encodeURIComponent(text);
+    msg=isPhone()?"Opening your mail app with the update for "+esc(who)+". Hit Send.":"Opening an email with the plain text update. Check it and send.";
+  }else{
+    let ok=false;
+    try{if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([emailBriefHtml()],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]);ok=true}}catch(e){ok=false}
+    if(!ok)url+="&body="+encodeURIComponent(text.slice(0,1500)+(text.length>1500?"\n\n(Cut short. Use the .eml draft for the full version.)":""));
+    msg=ok?"Update copied. In the new email to "+esc(who)+", click in the body and press <b>Ctrl+V</b>, then send.":"Couldn't copy the formatted update, so a plain text version is in the email body.";
+  }
+  ebLog(isPhone()||plain?"plain email":"emailed");ebClose();
+  location.href=url;toast(msg);
 }
 function ebEml(){
   const r=ebRecips(), html=emailBriefHtml();
   const b64=s=>btoa(unescape(encodeURIComponent(s)));
   const body=b64(html).replace(/.{76}/g,"$&\r\n");
   const eml=["To: "+r.join(", "),"Subject: =?UTF-8?B?"+b64(ebSubject())+"?=","X-Unsent: 1","MIME-Version: 1.0","Content-Type: text/html; charset=UTF-8","Content-Transfer-Encoding: base64","",body,""].join("\r\n");
-  const a=data.accounts.find(x=>x.id===ebState.a),P=ebState.p?projOf(a,ebState.p):null;
-  const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([eml],{type:"message/rfc822"}));link.download=fileName(a,P,"Brief Email")+".eml";document.body.appendChild(link);link.click();setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},1500);
+  const {a,P}=ebAcct();
+  const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([eml],{type:"message/rfc822"}));link.download=fileName(a,P,"Update Email")+".eml";document.body.appendChild(link);link.click();setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},1500);
   ebLog("Outlook draft");ebClose();
   toast("Draft downloaded. Open it from Downloads and classic Outlook shows it ready to send.");
 }
@@ -1592,7 +1634,7 @@ function emailBriefHtml(){
   const small=(href,label)=>`<a href="${esc(href)}" style="color:${SLATE};font-size:12px;font-weight:bold;text-decoration:underline">${label}</a>`;
   const status=P?P.status:a.status, step=P?P.nextStep:a.nextStep, due=P?P.nextDate:a.nextDate, deal=P?P.deal:a.deal;
   const late=due&&due<td&&!(P?pclosed(P):closed(a));
-  const tl=byDate(listFor(a,"timeline",s)).filter(x=>!/^Sent the client brief to/.test(x.t)), de=byDate(listFor(a,"decisions",s)), dc=byDate(listFor(a,"docs",s));
+  const tl=byDate(listFor(a,"timeline",s)).filter(x=>!/^Sent (the client brief|an update) to/.test(x.t)), de=byDate(listFor(a,"decisions",s)), dc=byDate(listFor(a,"docs",s));
   const qOpen=listFor(a,"questions",s).filter(x=>!x.done);
   const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));
   const em=listFor(a,"emails",s).sort((x,y)=>(y.d||"").localeCompare(x.d||""));
@@ -1634,7 +1676,7 @@ function emailBriefHtml(){
 
   const menu=sections.map(([id,t])=>`<a href="#${id}" style="color:${NAVY};text-decoration:none;font-weight:bold">${t}</a>`).join(` <span style="color:${RULE}">|</span> `);
   const acts=`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${[
-    me?btn(mt(me,"Got it: "+subj,"Got the brief. I'm covering "+a.name+" while you're out.\n"),"&#10003; Got it",true):"",
+    me?btn(mt(me,"Got it: "+subj,"Got the update. I'm covering "+a.name+" while you're out.\n"),"&#10003; Got it",true):"",
     me?btn(mt(me,"Question: "+subj,"Question on "+a.name+":\n"),"Ask Brandon"):"",
     cEmail?btn(mt(cEmail,a.name+": following up",""),"Email the client"):"",
     cPhone?btn("tel:"+cPhone.replace(/[^\d]/g,""),"Call "+esc(cPhone)):""
@@ -1645,7 +1687,7 @@ function emailBriefHtml(){
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="left" style="padding:16px 12px">
 <table role="presentation" width="660" cellpadding="0" cellspacing="0" border="0" style="width:660px;max-width:100%">
  ${note?`<tr><td style="${F}font-size:15px;color:${INK};padding:0 0 16px;line-height:1.45">${note}</td></tr>`:""}
- <tr><td style="border-bottom:2px solid ${NAVY};padding-bottom:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="${F}font-size:15px;font-weight:bold;color:${NAVY};letter-spacing:.5px">RESPONSE COMPUTER GROUP</td><td align="right" style="${F}font-size:11px;font-weight:bold;letter-spacing:2px;color:${SLATE}">${P?"PROJECT BRIEF":"CLIENT BRIEF"}</td></tr></table></td></tr>
+ <tr><td style="border-bottom:2px solid ${NAVY};padding-bottom:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="${F}font-size:15px;font-weight:bold;color:${NAVY};letter-spacing:.5px">RESPONSE COMPUTER GROUP</td><td align="right" style="${F}font-size:11px;font-weight:bold;letter-spacing:2px;color:${SLATE}">${P?"PROJECT UPDATE":"CLIENT UPDATE"}</td></tr></table></td></tr>
  <tr><td style="padding:14px 0 0;${F}font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${SLATE}">${esc(a.name)}</td></tr>
  <tr><td style="${F}font-size:26px;font-weight:bold;color:${NAVY};padding:2px 0 4px">${P?esc(P.name):esc(a.title||"Account overview")}</td></tr>
  <tr><td style="${F}font-size:13px;color:${MUTED};padding-bottom:12px">From Brandon Willey, ${longDate(td)}</td></tr>
@@ -1654,9 +1696,42 @@ function emailBriefHtml(){
  <tr><td style="padding-top:26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${NAVY}" style="background:${NAVY};padding:9px 14px;${F}font-size:12px;color:#ffffff">Response Computer Group, Inc. &#160;|&#160; Internal &#160;|&#160; 213 W. Liberty Way, Milford, DE 19963 &#160;|&#160; 302-335-3400</td></tr></table></td></tr>
 </table></td></tr></table></body></html>`;
 }
+/* plain text version: what the phone's mail app sends */
 function emailBriefText(){
-  const d=document.createElement("div");d.innerHTML=emailBriefHtml().replace(/<br>/g,"\n").replace(/<\/(tr|div|table)>/g,"$&\n");
-  return d.textContent.replace(/Back to top/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  const {a,P}=ebAcct();const s=P?P.id:"all";const td=today();const L=[];
+  const H=t=>{L.push("","== "+t.toUpperCase()+" ==")};
+  const status=P?P.status:a.status, step=P?P.nextStep:a.nextStep, due=P?P.nextDate:a.nextDate, deal=P?P.deal:a.deal;
+  const late=due&&due<td&&!(P?pclosed(P):closed(a));
+  const pt=x=>!P&&x.p&&projName(a,x.p)?" ["+projName(a,x.p)+"]":"";
+  if(ebState.note)L.push(ebState.note.trim(),"");
+  L.push((P?"PROJECT":"CLIENT")+" UPDATE: "+a.name+(P?" - "+P.name:""),"From Brandon Willey, "+longDate(td));
+  H("Where it stands");
+  L.push("Status: "+status+(late?" (OVERDUE)":""),"Next step: "+(step||"Not set")+(due?" (due "+fmt(due)+")":""));
+  if(deal)L.push("Deal: "+deal);if(a.contact)L.push("Contact: "+a.contact);
+  const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));
+  if(tds.length){H("On our plate");tds.forEach(t=>L.push("- "+(t.n?"#"+t.n+" ":"")+t.t+(t.who?" (with "+t.who+")":"")+(t.due?" (due "+fmt(t.due)+")":"")+pt(t)))}
+  const qo=listFor(a,"questions",s).filter(x=>!x.done);
+  if(qo.length){H("Open questions");qo.forEach(x=>L.push("- "+x.t+pt(x)))}
+  const prep=prepOf(a,P);
+  if(prep&&hasPrep(prep)){H("Meeting prep notes");PREP_PARTS.filter(([k])=>(prep[k]||"").trim()).forEach(([k,l])=>{L.push(l+":");String(prep[k]).split("\n").filter(x=>x.trim()).forEach(x=>L.push((/^(\s{2,}|\t|-\s)/.test(x)?"    - ":"- ")+x.replace(/^\s*-?\s*/,"")))})}
+  const notes=(a.notes||[]).slice().sort((x,y)=>(y.ts||0)-(x.ts||0));
+  if(notes.length){H("Client notes");notes.forEach(n=>L.push("- "+n.t.replace(/\n+/g,"\n  ")))}
+  const others=P?[]:projs(a);
+  if(others.length){H("Projects");others.forEach(p=>L.push("- "+p.name+": "+p.status+(p.nextStep?". Next: "+p.nextStep:"")+(p.nextDate?" ("+fmt(p.nextDate)+")":"")))}
+  const qs=quotes().filter(q=>q.acct===a.id&&q.status!=="Draft"&&(!P||q.p===P.id));
+  if(qs.length){H("Quotes");qs.forEach(q=>L.push("- "+fmt(q.d)+" "+qLabel(q)+", "+qAmt(q)+", "+(q.status==="Sent"&&q.valid<td?"Expired":q.status)))}
+  const bs=(data.purchases||[]).filter(b=>b.acct===a.id&&b.status!=="Cancelled"&&(!P||b.p===P.id));
+  if(bs.length){H("Purchasing");bs.forEach(b=>L.push("- "+b.item+(b.qty>1?" x"+b.qty:"")+(b.vendor?" from "+b.vendor:"")+": "+b.status+(b.orderNo?" (order "+b.orderNo+")":"")))}
+  const de=byDate(listFor(a,"decisions",s));
+  if(de.length){H("Decisions");de.forEach(x=>L.push("- "+fmt(x.d)+": "+x.t+(x.w?" ("+x.w+")":"")+pt(x)))}
+  const tl=byDate(listFor(a,"timeline",s)).filter(x=>!/^Sent (the client brief|an update) to/.test(x.t));
+  if(tl.length){H("Recent activity");tl.slice(0,15).forEach(x=>L.push("- "+fmt(x.d)+": "+x.t+pt(x)));if(tl.length>15)L.push("("+(tl.length-15)+" older entries not shown)")}
+  const em=listFor(a,"emails",s).sort((x,y)=>(y.d||"").localeCompare(x.d||""));
+  if(em.length){H(ebState.full?"Emails (full text)":"Emails");em.forEach(x=>{const who=x.dir==="Received"?(x.from?"from "+x.from:""):(x.to?"to "+x.to:"");if(ebState.full){L.push("","---------------------------------",(x.dir||"Sent")+" "+longDate(x.d)+(who?" "+who:""),"Subject: "+(x.subject||"(no subject)"));if(x.attach)L.push("Attached: "+x.attach);L.push("",(x.body||"").trim())}else L.push("- "+fmt(x.d)+" "+(x.dir||"Sent")+": "+(x.subject||"")+pt(x))})}
+  const dc=byDate(listFor(a,"docs",s));
+  if(dc.length){H("Documents");dc.forEach(x=>L.push("- "+fmt(x.d)+": "+x.t+(x.u&&/^https?:/i.test(x.u)?" "+x.u:"")))}
+  L.push("","Questions? Reply to this email.");
+  return L.join("\n").replace(/\n{3,}/g,"\n\n").trim();
 }
 function toast(msg){
   let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";document.body.appendChild(t)}
