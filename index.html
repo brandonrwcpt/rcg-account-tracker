@@ -66,6 +66,21 @@ h2{margin:34px 0 10px;font-size:20px;font-weight:700;color:var(--navy)}
 
 /* snapshot uses the same two-column table look */
 .snapbox{border:1.5px solid var(--navy);padding:16px 22px 6px;margin-top:28px;background:#fff}
+.peoplebox{padding-bottom:10px}
+.peoplebox button.link.sm,.peoplebox button.x{visibility:visible}
+.pp{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:start;font-size:15px}
+.pp:last-child{border-bottom:none}
+.pp .ppn b{color:var(--navy)}
+.pp .ppr{font-size:13px;color:var(--muted)}
+.pp a{color:var(--navy);text-decoration:none;font-weight:600}
+.pp a:hover{text-decoration:underline}
+.pp .ppl{font-size:12px;color:var(--muted)}
+.pp .ppe{overflow-wrap:anywhere}
+.pp .ppb{display:flex;gap:2px;align-items:center}
+.pform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.pform label span{display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate);margin-bottom:3px}
+.pform .pfb{grid-column:1/-1;display:flex;gap:8px}
+@media (max-width:700px){.pp{grid-template-columns:minmax(0,1fr) auto}.pp .ppc,.pp .ppe{grid-column:1}.pp .ppb{grid-row:1;grid-column:2}.pp .ppc a{font-size:17px;line-height:2}.pform{grid-template-columns:1fr}}
 .snapbox .lbl{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--slate);padding-bottom:10px;border-bottom:2px solid var(--navy)}
 .snap{border-top:none;margin-top:0}
 .snap .tr{grid-template-columns:170px minmax(0,1fr);align-items:center}
@@ -479,7 +494,7 @@ let writeRetry=0;
 let base=null; // the file's contents as of the last load or save; used to merge outside changes
 function snap(x){return JSON.parse(JSON.stringify(x))}
 function J(x){return JSON.stringify(x)}
-const MKEY={accounts:"id",quotes:"id",projects:"id",todos:"id",daily:"id",purchases:"id",sops:"id",rows:"id",clients:"acct"};
+const MKEY={people:"id",accounts:"id",quotes:"id",projects:"id",todos:"id",daily:"id",purchases:"id",sops:"id",rows:"id",clients:"acct"};
 // Three-way merge: keep every change made in the app since base, on top of the newer file.
 function merge3(b,l,f,key){
   if(J(l)===J(b))return f;
@@ -835,6 +850,8 @@ function renderAccount(a){
     <div class="tr"><div class="k">Files</div><div style="display:flex;gap:8px"><input value="${esc(a.filesLink)}" onchange="setF('filesLink',this.value)" placeholder="Paste the OneDrive or SharePoint folder link">${a.filesLink?`<button onclick="openFiles()">Open folder</button>`:""}</div></div>
    </div></div>
 
+   ${renderPeople(a)}
+
    ${mspPlanBox(a)}
 
    <h2>Projects</h2>
@@ -921,6 +938,7 @@ function renderSearch(q){
     check("Account",a.name+" "+a.title);
     {const pl=mspPlan(a.id);if(pl)check("MSP plan",mspPlanText(pl)+(pl.note?" / "+pl.note:""),pl.d)}
     ["nextStep","contact","deal"].forEach(k=>check("Snapshot",a[k]));
+    people(a).forEach(x=>check("Contact",personText(x)));
     (data.purchases||[]).filter(b=>b.acct===a.id).forEach(b=>check("Purchase",[b.item,b.vendor,b.quote,b.orderNo,b.status,b.notes].filter(Boolean).join(" / "),b.ordered||b.added));
     [a.prep,...projs(a).map(p=>p.prep)].forEach(pp=>{if(pp)check("Meeting prep",[pp.meeting,pp.bg,pp.means,pp.qs].join(" / "))});
     projs(a).forEach(p=>check("Project",p.name+": "+p.status+(p.nextStep?". "+p.nextStep:"")+(p.deal?". "+p.deal:"")));
@@ -1501,9 +1519,11 @@ function printBrief(full){
     ${kv("Status",st(status)+(late?` <span class="flag">Overdue</span>`:""))}
     ${kv("Next step",esc(step||"Not set")+(due?` <span style="color:var(--muted)">&#160;due ${longDate(due)}</span>`:""))}
     ${kv("Deal",esc(deal))}
-    ${kv("Contact",esc(a.contact))}
+    ${people(a).length?"":kv("Contact",esc(a.contact))}
     ${kv("Last activity",touched?longDate(touched):"")}
    </div></div>
+
+   ${people(a).length?`<h2>Contacts</h2><div class="tbl">${people(a).map(x=>`<div class="tr" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr)"><div class="k">${esc(x.name)}${x.role?`<div style="font-weight:400;font-size:9pt;color:var(--muted)">${esc(x.role)}</div>`:""}</div><div>${[x.cell?"Cell "+esc(x.cell):"",x.phone?"Office "+esc(x.phone):""].filter(Boolean).join("<br>")}</div><div>${esc(x.email||"")}${x.note?`<div style="font-size:9pt;color:var(--muted)">${esc(x.note)}</div>`:""}</div></div>`).join("")}</div>`:""}
 
    ${prepPrintHtml(a,P)}
 
@@ -1532,6 +1552,40 @@ function printBrief(full){
   </div>`;
   doPrint(html,fileName(a,P,(P?"Project Brief":"Account Brief")+(full?" with Emails":"")));
 }
+
+/* ---------- Contacts: the people at each client (accounts[].people) ---------- */
+let peopleEdit=null;
+function people(a){return a.people||[]}
+const telHref=p=>"tel:"+String(p||"").replace(/ext.*$/i,"").replace(/[^\d+]/g,"");
+function personText(x,a){return [x.name+(x.role?", "+x.role:"")+(a?" ("+a.name+")":""),x.cell?"cell "+x.cell:"",x.phone?"office "+x.phone:"",x.email||"",x.note||""].filter(Boolean).join(" | ")}
+function renderPeople(a){
+  const list=people(a);
+  const row=(x,i)=>peopleEdit===x.id?personForm(a,x):`<div class="pp">
+    <div class="ppn"><b>${esc(x.name)}</b>${x.role?`<div class="ppr">${esc(x.role)}</div>`:""}${x.note?`<div class="ppr">${esc(x.note)}</div>`:""}</div>
+    <div class="ppc">${x.cell?`<a href="${telHref(x.cell)}">&#9742; ${esc(x.cell)}</a> <span class="ppl">cell</span>`:""}${x.phone?`<div><a href="${telHref(x.phone)}">&#9742; ${esc(x.phone)}</a> <span class="ppl">office</span></div>`:""}</div>
+    <div class="ppe">${x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""}</div>
+    <div class="ppb"><button class="link sm" onclick="copyPerson('${a.id}','${x.id}')" title="Copy name, numbers and email to paste in a text or email">Copy</button><button class="link sm" onclick="peopleEdit='${x.id}';render()">Edit</button><button class="x" title="Delete" onclick="delPerson('${x.id}')">&#x2715;</button></div>
+  </div>`;
+  return `<div class="snapbox peoplebox"><div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Contacts<button class="link sm" style="letter-spacing:0;text-transform:none" onclick="peopleEdit='new';render()">+ Add contact</button></div>
+   ${list.map(row).join("")||(peopleEdit==="new"?"":`<div class="empty" style="border:none">No contacts yet. Click <b>+ Add contact</b>.</div>`)}
+   ${peopleEdit==="new"?personForm(a,null):""}
+  </div>`;
+}
+function personForm(a,x){x=x||{};const f=(k,l,ph)=>`<label><span>${l}</span><input id="pe-${k}" value="${esc(x[k]||"")}" placeholder="${ph}"></label>`;
+  return `<div class="pform">${f("name","Name","Dawn Coverdale")}${f("role","Role","Office Manager, approves quotes")}${f("cell","Cell","302-555-1234")}${f("phone","Office","302-555-1234 ext 12")}${f("email","Email","name@company.com")}${f("note","Note","Best time to call, who they report to")}
+   <div class="pfb"><button class="primary" onclick="savePerson('${x.id||""}')">Save</button><button class="link" onclick="peopleEdit=null;render()">Cancel</button></div></div>`}
+function savePerson(id){
+  const a=acc();const g=k=>document.getElementById("pe-"+k).value.trim();
+  const v={name:g("name"),role:g("role"),cell:g("cell"),phone:g("phone"),email:g("email"),note:g("note")};
+  if(!v.name){document.getElementById("pe-name").focus();return}
+  a.people=a.people||[];
+  let x=id?a.people.find(p=>p.id===id):null;
+  if(!x){x={id:"pp"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};a.people.push(x)}
+  Object.entries(v).forEach(([k,val])=>{if(val)x[k]=val;else if(k!=="name")delete x[k]});
+  peopleEdit=null;touch();render();
+}
+function delPerson(id){const a=acc();const x=people(a).find(p=>p.id===id);if(!x||!confirm("Remove "+x.name+" from contacts?"))return;a.people=a.people.filter(p=>p.id!==id);touch();render()}
+function copyPerson(aid,id){const a=data.accounts.find(z=>z.id===aid);const x=people(a).find(p=>p.id===id);if(!x)return;const t=personText(x,a);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied: "+esc(t)),()=>prompt("Copy this:",t))}
 /* ---------- Send Update: a client or project update for a teammate (Brock, Randy, Colin...) when Brandon is out. Works on the phone. ---------- */
 let ebState=null;
 const isPhone=()=>!window.showOpenFilePicker||matchMedia("(max-width:700px)").matches;
@@ -1643,7 +1697,8 @@ function emailBriefHtml(){
   const others=P?[]:projs(a);
   const prep=prepOf(a,P);
   const notes=(a.notes||[]).slice().sort((x,y)=>(y.ts||0)-(x.ts||0));
-  const cEmail=ebFirstEmail(a.contact), cPhone=ebFirstPhone(a.contact);
+  const pl=people(a), pe=pl.find(x=>x.email), pc=pl.find(x=>x.cell||x.phone);
+  const cEmail=pe?pe.email:ebFirstEmail(a.contact), cPhone=pc?(pc.cell||pc.phone):ebFirstPhone(a.contact), cName=pc?firstName(pc.name):"";
   const sections=[];
   const sec=(id,title,inner)=>{if(!inner)return "";sections.push([id,title]);return `<tr><td style="padding:22px 0 0"><a name="${id}" id="${id}"></a><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-bottom:2px solid ${NAVY};padding-bottom:5px;${F}font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${SLATE}">${title}</td><td align="right" style="border-bottom:2px solid ${NAVY};padding-bottom:5px;${F}font-size:11px"><a href="#rcg-top" style="color:${MUTED};text-decoration:none">Back to top</a></td></tr></table>${inner}</td></tr>`};
   const rows=(list,cols)=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${list.map(r=>`<tr>${r.map((c,i)=>`<td valign="top" style="border-bottom:1px solid ${RULE};padding:7px 8px 7px 0;${F}font-size:14px;color:${INK};${cols&&cols[i]?"width:"+cols[i]+";":""}${i===0&&cols&&cols[0]?"color:"+MUTED+";white-space:nowrap;":""}">${c}</td>`).join("")}</tr>`).join("")}</table>`;
@@ -1655,9 +1710,10 @@ function emailBriefHtml(){
     [`<b style="color:${NAVY}">Status</b>`,esc(status)+(late?` <b style="color:#9B2525">OVERDUE</b>`:"")],
     [`<b style="color:${NAVY}">Next step</b>`,esc(step||"Not set")+(due?` <span style="color:${MUTED}">due ${longDate(due)}</span>`:"")],
     deal?[`<b style="color:${NAVY}">Deal</b>`,esc(deal)]:null,
-    a.contact?[`<b style="color:${NAVY}">Contact</b>`,esc(a.contact)]:null,
+    a.contact&&!pl.length?[`<b style="color:${NAVY}">Contact</b>`,esc(a.contact)]:null,
     [`<b style="color:${NAVY}">Last activity</b>`,longDate((tl[0]&&tl[0].d)||lastTouch(a))]
   ].filter(Boolean),["110px"]));
+  body+=sec("rcg-people","Contacts",pl.length?rows(pl.map(x=>[`<b style="color:${NAVY}">${esc(x.name)}</b>${x.role?`<div style="font-size:12px;color:${MUTED}">${esc(x.role)}</div>`:""}`,[x.cell?`<a href="${telHref(x.cell)}" style="color:${NAVY};text-decoration:none">${esc(x.cell)}</a> <span style="color:${MUTED};font-size:12px">cell</span>`:"",x.phone?`<a href="${telHref(x.phone)}" style="color:${NAVY};text-decoration:none">${esc(x.phone)}</a> <span style="color:${MUTED};font-size:12px">office</span>`:""].filter(Boolean).join("<br>"),x.email?`<a href="mailto:${esc(x.email)}" style="color:${NAVY}">${esc(x.email)}</a>`:""]),["","150px",""]):"");
   body+=sec("rcg-todo","On Our Plate",tds.length?rows(tds.map(t=>[
     `<b style="color:${NAVY}">${t.n?"#"+t.n:""}</b>`,
     esc(t.t)+(t.who?` <span style="color:${MUTED}">(with ${esc(t.who)})</span>`:"")+ptag(t)+`<div style="padding-top:3px">${small(mt(me,"Done: "+(t.n?"#"+t.n+" ":"")+t.t.slice(0,70),"Done: "+t.t+"\n\nHow it went:\n"),"Done")} &#160; ${small(mt(me,"Update: "+(t.n?"#"+t.n+" ":"")+t.t.slice(0,70),"Update on: "+t.t+"\n\n"),"Send an update")}</div>`,
@@ -1679,7 +1735,7 @@ function emailBriefHtml(){
     me?btn(mt(me,"Got it: "+subj,"Got the update. I'm covering "+a.name+" while you're out.\n"),"&#10003; Got it",true):"",
     me?btn(mt(me,"Question: "+subj,"Question on "+a.name+":\n"),"Ask Brandon"):"",
     cEmail?btn(mt(cEmail,a.name+": following up",""),"Email the client"):"",
-    cPhone?btn("tel:"+cPhone.replace(/[^\d]/g,""),"Call "+esc(cPhone)):""
+    cPhone?btn(telHref(cPhone),"Call "+(cName?esc(cName)+" ":"")+esc(cPhone)):""
   ].join("")}</tr></table>`;
   const note=esc(ebState.note||"").replace(/\n/g,"<br>");
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subj)}</title></head><body style="margin:0;padding:0;background:#ffffff">
@@ -1707,7 +1763,8 @@ function emailBriefText(){
   L.push((P?"PROJECT":"CLIENT")+" UPDATE: "+a.name+(P?" - "+P.name:""),"From Brandon Willey, "+longDate(td));
   H("Where it stands");
   L.push("Status: "+status+(late?" (OVERDUE)":""),"Next step: "+(step||"Not set")+(due?" (due "+fmt(due)+")":""));
-  if(deal)L.push("Deal: "+deal);if(a.contact)L.push("Contact: "+a.contact);
+  if(deal)L.push("Deal: "+deal);if(a.contact&&!people(a).length)L.push("Contact: "+a.contact);
+  if(people(a).length){H("Contacts");people(a).forEach(x=>L.push("- "+personText(x)))}
   const tds=sortTodos((data.todos||[]).filter(t=>t.acct===a.id&&!t.done&&!t.hold&&(!P||t.p===P.id)));
   if(tds.length){H("On our plate");tds.forEach(t=>L.push("- "+(t.n?"#"+t.n+" ":"")+t.t+(t.who?" (with "+t.who+")":"")+(t.due?" (due "+fmt(t.due)+")":"")+pt(t)))}
   const qo=listFor(a,"questions",s).filter(x=>!x.done);
