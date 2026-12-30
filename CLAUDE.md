@@ -23,14 +23,14 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
 ```
 { version: 1,
   accounts: [{ id, name, title, status, nextStep, nextDate, contact, deal, filesLink, updated,
-               timeline:[{d,t}], decisions:[{d,t,w}], docs:[{d,t,u?}], questions:[{t,done}],
+               timeline:[{d,t,cl?,cr?}], decisions:[{d,t,w}], docs:[{d,t,u?}], questions:[{t,done}],
                notes:[{d,ts,t,edited?}],
                emails?:[{d, dir:"Sent"|"Received", to?, from?, subject, body, attach?, u?, p?}],   // Email Log: exact client emails kept as proof
                projects?:[{ id, name, status, nextStep, nextDate, deal, created, closedOn?, prep?, amount?, mrr?, wonOn?, lostWhy?, lostNote? }],   // amount = one-time sell $, mrr = monthly MSP $ (number strings)
                people?:[{id, name, role?, cell?, phone?, email?, note?}],   // Contacts box: the people at the client (contact stays as the one-line summary)
                prep? }],   // prep = { meeting, bg, means, qs, updated }: Meeting Prep text, one point per line
   // timeline, decisions, docs, questions and emails rows can carry an optional p: project id
-  todos?: [{ id, n?, t, added, done, doneOn?, due?, acct?, p?, pri?: "High", src?, u?, hold?: "later"|"paused", holdOn?, holdWhy?, q?, who?, whoOn?, ups?:[{d,t,u?}] }],   // who = teammate it's handed off to (Team tab), whoOn = date handed off, ups = update log (handoffs, nudges, replies; u = Outlook link)   // n = permanent to-do number shown as #n (next = max n + 1, never reused); q = quote id for quote follow-ups   // Brandon's To-Do list; src = where it came from (usually an email)
+  todos?: [{ id, n?, t, added, done, doneOn?, due?, acct?, p?, pri?: "High", src?, u?, hold?: "later"|"paused", holdOn?, holdWhy?, q?, who?, whoOn?, ups?:[{d,t,u?,cl?,cr?}] }],   // who = teammate it's handed off to (Team tab), whoOn = date handed off, ups = update log (handoffs, nudges, replies; u = Outlook link)   // n = permanent to-do number shown as #n (next = max n + 1, never reused); q = quote id for quote follow-ups   // Brandon's To-Do list; src = where it came from (usually an email)
   purchases?: [{ id, item, vendor?, qty?, cost?, sell?, status, acct?, p?, quote?, orderNo?, approvedBy?, approvedOn?, ordered?, received?, billed?, notes?, u?, added }],
      // status: Needs approval | Approved, to order | Ordered | Received | Billed to client | On hold | Cancelled. cost/sell are per-unit strings
   msp?: { periods:["Dec 2026",...], current: index of the live column, rows:[{id, desc, mark?, prices:[per period, monthly $ strings]}], notes:[footnotes], included: text,
@@ -42,6 +42,9 @@ Brandon Willey's personal work tool at Response Computer Group (RCG) for trackin
 ```
 Dates are `YYYY-MM-DD` strings. Account statuses: Active, Waiting on client, Waiting on us, Quoted, On hold, Won, Lost.
 Project statuses: Upcoming, Quoting, Quoted, In progress, Waiting on client, Waiting on us, On hold, Complete, Lost.
+
+## Brandon's notes for Claude
+- `cl:"new"` on a to-do `ups` entry or a timeline entry = a note Brandon typed in the app that the hourly scan (Claude) hasn't handled. The scan reads it, updates status/next step/follow-ups, then sets `cl:"done"` and `cr` (one sentence of what it changed). The app shows "Claude will pick this up" / "Claude updated: ..." tags. To-do **Update** box (`openUp`/`saveUp`): note + Save and mark done, or keep open with follow-up in 1/3/7 days; also copies the note to the client timeline (unflagged, so it's handled once). Timeline entries added by hand get `cl:"new"`.
 
 ## Screens
 - **Nav and side panel**: the top nav has only the main tabs (plus the open client's name while on its page). Clients no longer list across the top. **Clients and lists** button opens a right-side panel (docks beside the page at 1500px+, overlays below): Clients tab (find box, Pinned with a star, Recently opened, then grouped by status, "!" when overdue or quiet), How-To tab (by category, find box), Lists tab (counts that jump to To-Do overdue/today/high/later/paused, email to review, purchases, quotes, tasks). Open state, tab, pins and recents live in localStorage (`rcg-side-open`, `rcg-side-tab`, `rcg-pins`, `rcg-recent`), not the data file.

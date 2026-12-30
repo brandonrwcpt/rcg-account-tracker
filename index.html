@@ -352,6 +352,14 @@ a.sopl:hover{color:var(--navy)}
 .tacts button{padding:4px 12px;font-size:13.5px}
 .held{font-size:13px;font-weight:600;color:#9A6A00;margin-top:4px}
 .held.team{color:var(--slate)}
+.clb{font-size:11.5px;font-weight:700;color:var(--slate);background:var(--soft2);padding:1px 6px;margin-left:4px;white-space:nowrap}
+.clb.ok{color:#1f5c3a;background:#e3f1e8;white-space:normal}
+.upbox{margin-top:8px;background:var(--soft);padding:10px;border-left:3px solid var(--navy)}
+.upbox textarea{width:100%;box-sizing:border-box}
+.upb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.upk{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--muted)}
+.upk button{padding:5px 9px;font-size:13px}
+button.link.upl{font-size:12.5px;padding:2px 0;margin-top:2px}
 .ups{font-size:13px;color:var(--body);margin-top:4px;border-left:3px solid var(--rule);padding-left:8px}
 .ups .d{color:var(--muted);font-size:12.5px;margin-right:4px}
 .ups .more{color:var(--muted);font-size:12px}
@@ -877,7 +885,7 @@ function renderAccount(a){
    <h2>Timeline${filt}</h2>
    <div class="tbl">
     <div class="tr head" style="${c3}"><div>Date</div><div>What happened</div><div></div></div>
-    ${tl.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${x.u?` <a class="mail" title="Open the email in Outlook" onclick="goLink(acc().timeline[${x._i}].u)">&#9993; Email</a>`:""}${ptag(a,"timeline",x._i,x,s)}</div><button class="x" title="Delete" onclick="del('timeline',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing logged yet.</div>`}
+    ${tl.map(x=>`<div class="tr" style="${c3}"><div class="d">${fmt(x.d)}</div><div>${esc(x.t)}${x.u?` <a class="mail" title="Open the email in Outlook" onclick="goLink(acc().timeline[${x._i}].u)">&#9993; Email</a>`:""}${clBadge(x)}${ptag(a,"timeline",x._i,x,s)}</div><button class="x" title="Delete" onclick="del('timeline',${x._i})">&#x2715;</button></div>`).join("")||`<div class="empty">Nothing logged yet.</div>`}
    </div>
    <div class="add"><input type="date" id="tl-d" value="${today()}"><input type="text" id="tl-t" placeholder="What happened: call, email, quote sent, Colin asked" onkeydown="if(event.key==='Enter')addRow('timeline')"><button onclick="addRow('timeline')">Add</button></div>
 
@@ -1192,7 +1200,31 @@ function nudge(ids){
 function teamSet(i,k,v){const tm=team();if(!tm[i])return;v=v.trim();if(k==="name"){if(!v)return;const old=tm[i].name;(data.todos||[]).forEach(t=>{if(t.who===old)t.who=v});tm[i].name=v}else{if(v)tm[i].email=v;else delete tm[i].email}save();render()}
 function teamAdd(){const n=prompt("Name");if(!n||!n.trim())return;const e=prompt("Email (optional)","");const x={name:n.trim()};if(e&&e.trim())x.email=e.trim();team().push(x);save();render()}
 function teamDel(i){const tm=team();if(!tm[i])return;if(teamTodos().some(t=>t.who===tm[i].name)){alert(tm[i].name+" still has open items. Move or finish those first.");return}if(!confirm("Remove "+tm[i].name+" from the team list?"))return;tm.splice(i,1);save();render()}
-function upsHtml(t,all){const u=t.ups||[];if(!u.length)return "";const l=all?u:u.slice(-2);return `<div class="ups">${u.length>l.length?`<div class="more">${u.length-l.length} earlier</div>`:""}${l.map(x=>`<div><span class="d">${fmt(x.d)}</span> ${esc(x.t)}${x.u?` <a class="mail" onclick="goLink('${esc(x.u)}')" title="Open the email in Outlook">&#9993;</a>`:""}</div>`).join("")}</div>`}
+function upsHtml(t,all){const u=t.ups||[];if(!u.length)return "";const l=all?u:u.slice(-2);return `<div class="ups">${u.length>l.length?`<div class="more">${u.length-l.length} earlier</div>`:""}${l.map(x=>`<div><span class="d">${fmt(x.d)}</span> ${esc(x.t)}${x.u?` <a class="mail" onclick="goLink('${esc(x.u)}')" title="Open the email in Outlook">&#9993;</a>`:""}${clBadge(x)}</div>`).join("")}</div>`}
+function clBadge(x){return x.cl==="new"?` <span class="clb" title="The next hourly scan reads this and updates the client">Claude will pick this up</span>`:x.cl==="done"?` <span class="clb ok" title="${esc(x.cr||"")}">Claude updated${x.cr?": "+esc(x.cr):""}</span>`:""}
+/* Update box: type what happened on a to-do. Saves now; the hourly scan (Claude) reads cl:"new" notes and does the follow-through */
+let upEdit=null, upDraft="";
+function upBox(t){
+  if(upEdit!==t.id)return "";
+  return `<div class="upbox" onclick="event.stopPropagation()">
+   <textarea id="up-txt" rows="3" oninput="upDraft=this.value" placeholder="What happened? e.g. Called Harley, Chum wants to wait until March, call back 3/1">${esc(upDraft)}</textarea>
+   <div class="upb"><button class="primary" onclick="saveUp('${t.id}','done')">&#10003; Save and mark done</button>
+    <span class="upk">Still open, follow up in <button onclick="saveUp('${t.id}',1)">1 day</button><button onclick="saveUp('${t.id}',3)">3 days</button><button onclick="saveUp('${t.id}',7)">1 week</button></span>
+    <button class="link" onclick="upEdit=null;render()">Cancel</button></div>
+   <div class="hint" style="margin-top:6px">Saves to this to-do and the client's timeline now. Claude reads it on the next hourly scan and updates the client's status, next step and follow-ups to match.</div></div>`;
+}
+function openUp(id){if(upEdit!==id)upDraft="";upEdit=id;render();setTimeout(()=>{const e=document.getElementById("up-txt");if(e)e.focus()},0)}
+function saveUp(id,mode){
+  const t=todoById(id);const el=document.getElementById("up-txt");const v=el?el.value.trim():"";
+  if(!t)return;if(!v){if(el)el.focus();return}
+  (t.ups=t.ups||[]).push({d:today(),t:v,cl:"new"});
+  const a=data.accounts.find(x=>x.id===t.acct);
+  if(a){const row={d:today(),t:v+" (to-do #"+t.n+")"};if(t.p)row.p=t.p;(a.timeline=a.timeline||[]).push(row);a.updated=today()}
+  if(mode==="done"){t.done=true;t.doneOn=today();delete t.hold;delete t.holdOn;delete t.holdWhy}
+  else{t.due=shiftDay(today(),+mode)}
+  upEdit=null;upDraft="";save();render();
+  toast(mode==="done"?"#"+t.n+" done. Claude picks up your note on the next scan.":"Saved. #"+t.n+" moved to "+fmt(t.due)+". Claude picks up your note on the next scan.");
+}
 function heldTodos(h){return (data.todos||[]).filter(t=>!t.done&&t.hold===h)}
 function holdTodo(id,h){
   const t=todoById(id);
@@ -1220,7 +1252,7 @@ function todoRow(t,compact){
   const where=a?`<span class="tag" title="Change client or project" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">${esc(a.name)}${pn?" / "+esc(pn):""}</span>`
     :`<span class="tag ghost" onclick="event.preventDefault();event.stopPropagation();assignTodo('${t.id}')">+ Client / project</span>`;
   const goA=a?` <a class="sm" style="font-size:12.5px;cursor:pointer;margin-left:6px" onclick="event.stopPropagation();goProj('${a.id}','${t.p||"all"}')">Go to client</a>`:"";
-  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${tnum(t)}${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}${t.u?` <a class="mail" title="Open the email" onclick="event.preventDefault();openTodoLink('${t.id}')">&#9993;</a>`:""}</div>${a||t.who?`<div class="meta2">${a?where:""}${t.who?`<span class="who">With ${esc(firstName(t.who))}, ${daysSince2(t.whoOn)}d</span>`:""}</div>`:""}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
+  if(compact)return `<div class="tr ${t.done?"done":""}" style="grid-template-columns:22px minmax(0,1fr) 70px"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')"><div><div class="tt">${tnum(t)}${t.pri==="High"?`<span class="hi"></span>`:""}${esc(t.t)}${t.u?` <a class="mail" title="Open the email" onclick="event.preventDefault();openTodoLink('${t.id}')">&#9993;</a>`:""}</div>${a||t.who?`<div class="meta2">${a?where:""}${t.who?`<span class="who">With ${esc(firstName(t.who))}, ${daysSince2(t.whoOn)}d</span>`:""}</div>`:""}${!t.done&&upEdit!==t.id?`<button class="link upl" onclick="event.stopPropagation();openUp('${t.id}')">&#9998; Update</button>`:""}${upBox(t)}</div><div class="d" style="text-align:right;font-size:13px">${t.due?(late?`<span class="why">${fmt(t.due)}</span>`:t.due===td?`<span class="why">Today</span>`:fmt(t.due)):""}</div></div>`;
   return `<div class="tr ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo('${t.id}')">
    <div><div class="tt" ondblclick="editTodo('${t.id}')" title="Double-click to edit">${tnum(t)}${t.pri==="High"?`<span class="hi" title="High priority"></span>`:""}${esc(t.t)}</div>
     ${t.src||t.u?`<div class="src">${t.u?`<a class="mail" onclick="openTodoLink('${t.id}')" title="Open the email in Outlook">&#9993; ${esc(t.src||"Open email")}</a>`:esc(t.src)}</div>`:""}
@@ -1228,8 +1260,8 @@ function todoRow(t,compact){
     ${t.who&&!t.done?`<div class="held team">With ${esc(t.who)} since ${fmt(t.whoOn)} &#160;|&#160; ${daysSince2(t.whoOn)} day${daysSince2(t.whoOn)===1?"":"s"}</div>`:""}${t.who||(t.ups||[]).length?upsHtml(t,todoShow==="team"&&view==="todo"):""}
     ${t.hold&&!t.done?`<div class="held">${t.hold==="paused"?"Paused":"Moved to Later"}${t.holdOn?" "+fmt(t.holdOn):""}${t.holdWhy?": "+esc(t.holdWhy):""}</div>`:""}
     <div class="tacts">${t.done?`<button onclick="toggleTodo('${t.id}')">Reopen</button>`
-      :t.who?`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button><button onclick="nudge(['${t.id}'])" title="Opens an email asking for an update and logs it">Nudge</button><button onclick="addUp('${t.id}')">+ Update</button><button class="wk" onclick="pushTodo('${t.id}',3)" title="Check back in 3 days">+3 days</button><button onclick="handOff('${t.id}')">Change person</button><button onclick="takeBack('${t.id}')" title="Back on your own list">Take back</button>`
-      :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button>${t.hold?"":`<button class="wk" onclick="pushTodo('${t.id}',1)" title="Push to tomorrow">+1 day</button><button class="wk" onclick="pushTodo('${t.id}',7)" title="Push the due date a week">+1 week</button><button onclick="handOff('${t.id}')" title="Someone else at the office is doing this. Track it under Team">Hand off</button>`}${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div></div>
+      :t.who?`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button><button onclick="nudge(['${t.id}'])" title="Opens an email asking for an update and logs it">Nudge</button><button onclick="openUp('${t.id}')">+ Update</button><button class="wk" onclick="pushTodo('${t.id}',3)" title="Check back in 3 days">+3 days</button><button onclick="handOff('${t.id}')">Change person</button><button onclick="takeBack('${t.id}')" title="Back on your own list">Take back</button>`
+      :`<button class="primary" onclick="markDone('${t.id}')">&#10003; Done</button><button onclick="openUp('${t.id}')" title="Type what happened. Claude updates the client from it">&#9998; Update</button>${t.hold?"":`<button class="wk" onclick="pushTodo('${t.id}',1)" title="Push to tomorrow">+1 day</button><button class="wk" onclick="pushTodo('${t.id}',7)" title="Push the due date a week">+1 week</button><button onclick="handOff('${t.id}')" title="Someone else at the office is doing this. Track it under Team">Hand off</button>`}${t.hold?`<button onclick="holdTodo('${t.id}','')">Back to open</button>${t.hold==="later"?`<button onclick="holdTodo('${t.id}','paused')">Pause</button>`:`<button onclick="holdTodo('${t.id}','later')">Later</button>`}`:`<button onclick="holdTodo('${t.id}','later')" title="Not pressing. Moves it off your main list">Later</button><button onclick="holdTodo('${t.id}','paused')" title="Stuck or waiting on something">Pause</button>`}`}</div>${upBox(t)}</div>
    <div class="due">${t.who&&!t.done?`<div class="hint" style="margin:0 0 3px;font-size:12px">${late?`<span class="why">Check back overdue</span>`:"Check back"}</div>`:late?`<div class="why" style="margin-bottom:3px">Overdue</div>`:""}<input type="date" value="${esc(t.due||"")}" onchange="setDue('${t.id}',this.value)"></div>
    <button class="x" title="Delete" onclick="delTodo('${t.id}')">&#x2715;</button></div>`;
 }
@@ -1802,6 +1834,7 @@ function addRow(kind){
   const el=document.getElementById(p+"-t");const t=el.value.trim();if(!t){el.focus();return}
   const row={d:document.getElementById(p+"-d").value||today(),t};
   if(kind==="decisions")row.w=document.getElementById("de-w").value.trim();
+  if(kind==="timeline")row.cl="new";
   if(kind==="docs"){const u=document.getElementById("dc-u").value.trim();if(u)row.u=u}
   const P=curProj();if(P)row.p=P.id;
   (acc()[kind]=acc()[kind]||[]).push(row);touch();render();
